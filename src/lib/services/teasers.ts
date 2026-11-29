@@ -16,7 +16,7 @@ import {
   TEASER_MESSAGE_MAX,
   TEASER_MESSAGE_MIN,
 } from "../teaser-limits";
-import { coverPhotoId, getOwnCabin } from "./cabins";
+import { coverPhotoId, getOwnCabin, photoIds } from "./cabins";
 import { listCabinPhotos, type PhotoInfo } from "./photos";
 
 /*
@@ -259,6 +259,8 @@ export async function listTeasers(actor: Actor) {
       area: cabin.area,
       beds: cabin.beds,
       coverPhotoId,
+      // De samme bildene som smakebitsiden viser, så man kan bla i kortet.
+      photoIds,
       ownerName: user.name,
       askedAt: teaserRequest.createdAt,
       approvedAt: teaserRequest.approvedAt,
