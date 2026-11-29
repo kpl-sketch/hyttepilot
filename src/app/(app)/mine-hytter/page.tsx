@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CabinThumb } from "@/components/cabin-photo";
+import { CardPhotos } from "@/components/photo-swiper";
 import { ButtonLink, PageTitle, Panel } from "@/components/ui";
 import { formatRange } from "@/lib/dates";
 import { listOwnCabins } from "@/lib/services/cabins";
@@ -33,30 +33,29 @@ export default async function MyCabinsPage() {
       )}
       <ul className={`mb-10 empty:hidden ${CARD_GRID}`}>
         {cabins.map((cabin) => (
-          <li key={cabin.id}>
-            <Link
+          <li key={cabin.id} className="group">
+            <CardPhotos
               href={`/mine-hytter/${cabin.id}`}
-              className="group block rounded-2xl"
-            >
-              <CabinThumb photoId={cabin.coverPhotoId} card />
-              <span className="mt-4 block">
-                <span className="block font-display text-2xl leading-tight font-medium group-hover:underline">
-                  {cabin.name}
-                </span>
-                <span className="mt-1 block text-muted">{cabin.area}</span>
-                <span className="mt-1 block">
-                  <span className="font-semibold">
-                    {cabin.sharedWith === 0
-                      ? cabin.teaserEnabled
-                        ? "Bare du ser hele hytta."
-                        : "Privat. Bare du ser den."
-                      : `${cabin.sharedWith === 1 ? "Én person" : `${cabin.sharedWith} personer`} ser hytta.`}
-                    {cabin.teaserEnabled && " Smakebiten er på."}
-                  </span>{" "}
-                  {cabin.free.length > 0
-                    ? `Ledig: ${formatRange(cabin.free[0].startDate, cabin.free[0].endDate)}${cabin.free.length > 1 ? " med flere" : ""}.`
-                    : "Ingen ledige datoer."}
-                </span>
+              photoIds={cabin.photoIds}
+              label={`${cabin.name}, bilder`}
+            />
+            <Link href={`/mine-hytter/${cabin.id}`} className="mt-4 block rounded-2xl">
+              <span className="block font-display text-2xl leading-tight font-medium group-hover:underline">
+                {cabin.name}
+              </span>
+              <span className="mt-1 block text-muted">{cabin.area}</span>
+              <span className="mt-1 block">
+                <span className="font-semibold">
+                  {cabin.sharedWith === 0
+                    ? cabin.teaserEnabled
+                      ? "Bare du ser hele hytta."
+                      : "Privat. Bare du ser den."
+                    : `${cabin.sharedWith === 1 ? "Én person" : `${cabin.sharedWith} personer`} ser hytta.`}
+                  {cabin.teaserEnabled && " Smakebiten er på."}
+                </span>{" "}
+                {cabin.free.length > 0
+                  ? `Ledig: ${formatRange(cabin.free[0].startDate, cabin.free[0].endDate)}${cabin.free.length > 1 ? " med flere" : ""}.`
+                  : "Ingen ledige datoer."}
               </span>
             </Link>
           </li>

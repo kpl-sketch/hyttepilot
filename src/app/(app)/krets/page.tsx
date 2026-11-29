@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
-import { CabinThumb } from "@/components/cabin-photo";
+import { CardPhotos } from "@/components/photo-swiper";
 import { ShareForm } from "@/components/share-form";
 import { ButtonLink, buttonClass, PageTitle, Panel } from "@/components/ui";
 import { avatarSrc, inviterAvatarSrc } from "@/lib/avatar";
@@ -174,27 +174,35 @@ export default async function CirclePage({ searchParams }: PageProps<"/krets">) 
           // Én hytte får hele bredden: stort bilde, og det viktigste ved siden av.
           <ul className="mt-5">
             {shared.map(({ cabin, ownerName, ownerPhoto, free }) => (
-              <li key={cabin.id}>
+              <li
+                key={cabin.id}
+                className="group grid overflow-hidden rounded-3xl border border-line bg-surface shadow-card lg:grid-cols-[3fr_2fr]"
+              >
+                <CardPhotos
+                  href={`/hytter/${cabin.id}`}
+                  photoIds={cabin.photoIds}
+                  label={`${cabin.name}, bilder`}
+                  feature
+                />
+                {/* Kortet klipper kantene sine, så fokusrammen ligger innenfor. Utropstegnet
+                    må til, fordi regelen for fokus i globals.css ellers går foran. */}
                 <Link
                   href={`/hytter/${cabin.id}`}
-                  className="group grid overflow-hidden rounded-3xl border border-line bg-surface shadow-card lg:grid-cols-[3fr_2fr]"
+                  className="flex flex-col items-start gap-4 p-6 focus-visible:-outline-offset-4! sm:p-8"
                 >
-                  <CabinThumb photoId={cabin.coverPhotoId} feature />
-                  <span className="flex flex-col items-start gap-4 p-6 sm:p-8">
-                    <span className="block font-display text-4xl leading-[1.1] font-medium group-hover:underline">
-                      {cabin.name}
+                  <span className="block font-display text-4xl leading-[1.1] font-medium group-hover:underline">
+                    {cabin.name}
+                  </span>
+                  <span className="flex items-center gap-3 text-muted">
+                    <Avatar name={ownerName} src={avatarSrc(cabin.ownerId, ownerPhoto)} />
+                    <span>
+                      {cabin.area}. Hytta til {ownerName}.
                     </span>
-                    <span className="flex items-center gap-3 text-muted">
-                      <Avatar name={ownerName} src={avatarSrc(cabin.ownerId, ownerPhoto)} />
-                      <span>
-                        {cabin.area}. Hytta til {ownerName}.
-                      </span>
-                    </span>
-                    <Free free={free} empty="Ingen ledige datoer akkurat nå." />
-                    {/* Hele kortet er lenken. Dette ser ut som en knapp, men er ikke en egen lenke. */}
-                    <span className={buttonClass("primary", "mt-auto")}>
-                      Se hytta og ledige datoer
-                    </span>
+                  </span>
+                  <Free free={free} empty="Ingen ledige datoer akkurat nå." />
+                  {/* Hele teksten er lenken. Dette ser ut som en knapp, men er ikke en egen lenke. */}
+                  <span className={buttonClass("primary", "mt-auto")}>
+                    Se hytta og ledige datoer
                   </span>
                 </Link>
               </li>
@@ -203,29 +211,28 @@ export default async function CirclePage({ searchParams }: PageProps<"/krets">) 
         ) : (
           <ul className={`mt-5 ${CARD_GRID}`}>
             {shared.map(({ cabin, ownerName, ownerPhoto, free }) => (
-              <li key={cabin.id}>
-                <Link
+              <li key={cabin.id} className="group">
+                <CardPhotos
                   href={`/hytter/${cabin.id}`}
-                  className="group block rounded-2xl"
-                >
-                  <CabinThumb photoId={cabin.coverPhotoId} card />
-                  <span className="mt-4 block">
-                    <span className="block font-display text-2xl leading-tight font-medium group-hover:underline">
-                      {cabin.name}
+                  photoIds={cabin.photoIds}
+                  label={`${cabin.name}, bilder`}
+                />
+                <Link href={`/hytter/${cabin.id}`} className="mt-4 block rounded-2xl">
+                  <span className="block font-display text-2xl leading-tight font-medium group-hover:underline">
+                    {cabin.name}
+                  </span>
+                  <span className="mt-2 flex items-center gap-2 text-muted">
+                    <Avatar
+                      name={ownerName}
+                      src={avatarSrc(cabin.ownerId, ownerPhoto)}
+                      size="sm"
+                    />
+                    <span>
+                      {cabin.area}. Hytta til {ownerName}.
                     </span>
-                    <span className="mt-2 flex items-center gap-2 text-muted">
-                      <Avatar
-                        name={ownerName}
-                        src={avatarSrc(cabin.ownerId, ownerPhoto)}
-                        size="sm"
-                      />
-                      <span>
-                        {cabin.area}. Hytta til {ownerName}.
-                      </span>
-                    </span>
-                    <span className="mt-3 block">
-                      <Free free={free} empty="Ingen ledige datoer akkurat nå." />
-                    </span>
+                  </span>
+                  <span className="mt-3 block">
+                    <Free free={free} empty="Ingen ledige datoer akkurat nå." />
                   </span>
                 </Link>
               </li>
@@ -249,37 +256,40 @@ export default async function CirclePage({ searchParams }: PageProps<"/krets">) 
           </p>
           <ul className={`mt-5 ${CARD_GRID}`}>
             {teasers.map((teaser) => (
-              <li key={teaser.id}>
-                <Link href={`/smakebit/${teaser.id}`} className="group block rounded-2xl">
-                  <CabinThumb photoId={teaser.coverPhotoId} card />
-                  <span className="mt-4 block">
-                    <span className="block font-display text-2xl leading-tight font-medium group-hover:underline">
-                      {teaser.area}
-                    </span>
-                    <span className="mt-2 block text-muted">
-                      {teaser.beds === 1 ? "1 sengeplass" : `${teaser.beds} sengeplasser`}. Hytta
-                      til {teaser.ownerName}.
-                    </span>
-                    <span className="mt-3 block">
-                      {teaser.ask.state === "none" ? (
-                        // Hele kortet er lenken. Dette ser ut som en knapp, men er ikke en egen lenke.
-                        <span className={buttonClass("secondary")}>Se smakebiten</span>
-                      ) : teaser.ask.state === "waiting" ? (
-                        <span className="inline-block rounded-2xl bg-fjord-soft px-3 py-1 leading-snug font-semibold text-pine">
-                          Du har spurt {firstName(teaser.ownerName)}. Svaret kommer på e-post.
-                        </span>
-                      ) : teaser.ask.state === "removed" ? (
-                        <span className="block text-muted">
-                          {firstName(teaser.ownerName)} har vist deg hytta før, og viser den
-                          ikke til deg nå.
-                        </span>
-                      ) : (
-                        <span className="block text-muted">
-                          Du spurte {formatDate(todayInOslo(teaser.ask.askedAt))}. Det ble ikke
-                          noe denne gangen.
-                        </span>
-                      )}
-                    </span>
+              <li key={teaser.id} className="group">
+                {/* Smakebiten sier ikke hva hytta heter, så bildene får stedet som navn. */}
+                <CardPhotos
+                  href={`/smakebit/${teaser.id}`}
+                  photoIds={teaser.photoIds}
+                  label={`Hytta i ${teaser.area}, bilder`}
+                />
+                <Link href={`/smakebit/${teaser.id}`} className="mt-4 block rounded-2xl">
+                  <span className="block font-display text-2xl leading-tight font-medium group-hover:underline">
+                    {teaser.area}
+                  </span>
+                  <span className="mt-2 block text-muted">
+                    {teaser.beds === 1 ? "1 sengeplass" : `${teaser.beds} sengeplasser`}. Hytta
+                    til {teaser.ownerName}.
+                  </span>
+                  <span className="mt-3 block">
+                    {teaser.ask.state === "none" ? (
+                      // Hele teksten er lenken. Dette ser ut som en knapp, men er ikke en egen lenke.
+                      <span className={buttonClass("secondary")}>Se smakebiten</span>
+                    ) : teaser.ask.state === "waiting" ? (
+                      <span className="inline-block rounded-2xl bg-fjord-soft px-3 py-1 leading-snug font-semibold text-pine">
+                        Du har spurt {firstName(teaser.ownerName)}. Svaret kommer på e-post.
+                      </span>
+                    ) : teaser.ask.state === "removed" ? (
+                      <span className="block text-muted">
+                        {firstName(teaser.ownerName)} har vist deg hytta før, og viser den
+                        ikke til deg nå.
+                      </span>
+                    ) : (
+                      <span className="block text-muted">
+                        Du spurte {formatDate(todayInOslo(teaser.ask.askedAt))}. Det ble ikke
+                        noe denne gangen.
+                      </span>
+                    )}
                   </span>
                 </Link>
               </li>
@@ -316,24 +326,23 @@ export default async function CirclePage({ searchParams }: PageProps<"/krets">) 
           <>
             <ul className={`mt-5 ${CARD_GRID}`}>
               {own.map((cabin) => (
-                <li key={cabin.id}>
-                  <Link
+                <li key={cabin.id} className="group">
+                  <CardPhotos
                     href={`/mine-hytter/${cabin.id}`}
-                    className="group block rounded-2xl"
-                  >
-                    <CabinThumb photoId={cabin.coverPhotoId} card />
-                    <span className="mt-4 block">
-                      <span className="block font-display text-2xl leading-tight font-medium group-hover:underline">
-                        {cabin.name}
-                      </span>
-                      <span className="mt-1 block text-muted">{cabin.area}</span>
-                      <SharingStatus
-                        sharedWith={cabin.sharedWith}
-                        pending={cabin.pendingInvitations}
-                        free={cabin.free}
-                        teaser={cabin.teaserEnabled}
-                      />
+                    photoIds={cabin.photoIds}
+                    label={`${cabin.name}, bilder`}
+                  />
+                  <Link href={`/mine-hytter/${cabin.id}`} className="mt-4 block rounded-2xl">
+                    <span className="block font-display text-2xl leading-tight font-medium group-hover:underline">
+                      {cabin.name}
                     </span>
+                    <span className="mt-1 block text-muted">{cabin.area}</span>
+                    <SharingStatus
+                      sharedWith={cabin.sharedWith}
+                      pending={cabin.pendingInvitations}
+                      free={cabin.free}
+                      teaser={cabin.teaserEnabled}
+                    />
                   </Link>
                 </li>
               ))}

@@ -1242,6 +1242,7 @@ async function main() {
   await check("hytte uten bilder har ikke forsidebilde", async () => {
     const [own] = await listOwnCabins(kari);
     assert.equal(own.coverPhotoId, null);
+    assert.deepEqual(own.photoIds, []);
     assert.deepEqual(await listCabinPhotos(karisHytte), []);
   });
 
@@ -1258,6 +1259,16 @@ async function main() {
     const seen = (await listSharedCabins(per)).find((c) => c.cabin.id === medBilder);
     assert.equal(seen?.cabin.coverPhotoId, bilder[0].id);
     assert.equal((await getVisibleCabin(per, medBilder))?.cabin.coverPhotoId, bilder[0].id);
+  });
+  await check("hyttekortet får alle bildene i samme rekkefølge som hyttesiden, så man kan bla i kortet", async () => {
+    const ids = bilder.map((b) => b.id);
+    const own = (await listOwnCabins(kari)).find((c) => c.id === medBilder);
+    assert.deepEqual(own?.photoIds, ids);
+    const seen = (await listSharedCabins(per)).find((c) => c.cabin.id === medBilder);
+    assert.deepEqual(seen?.cabin.photoIds, ids);
+    // Listen gir bare ID-ene. Hvert bilde hentes for seg og følger reglene for hytta.
+    assert.ok(await getPhotoForViewer(per, ids[1], "thumb"));
+    assert.equal(await getPhotoForViewer(ola, ids[1], "thumb"), null);
   });
   await check("bildene lagres forminsket, som WebP og uten GPS-posisjon", async () => {
     assert.deepEqual([bilder[0].width, bilder[0].height], [1600, 1200]);
@@ -1337,6 +1348,7 @@ async function main() {
     );
     const own = (await listOwnCabins(kari)).find((c) => c.id === medBilder);
     assert.equal(own?.coverPhotoId, last.id);
+    assert.deepEqual(own?.photoIds, after.map((p) => p.id), "kortet følger den nye rekkefølgen");
 
     await removeCabinPhoto(kari, last.id);
     assert.equal((await listCabinPhotos(medBilder)).length, 7);
@@ -3196,6 +3208,7 @@ async function main() {
         "coverPhotoId",
         "id",
         "ownerName",
+        "photoIds",
       ]);
       assert.equal(card.area, "Hvaler");
       assert.equal(card.beds, 6);
@@ -3206,6 +3219,8 @@ async function main() {
       const view = await getTeaser(ingrid, sjohytta);
       assert.ok(view && view.view === "member");
       assert.deepEqual(view.photos, [sjoPhoto]);
+      // Kortet i hyttekretsen viser de samme bildene som smakebitsiden, ikke flere.
+      assert.deepEqual(card.photoIds, view.photos.map((p) => p.id));
       assert.deepEqual(
         view.areaPosition,
         approximatePosition({ latitude: 61.2345, longitude: 10.4567 }),

@@ -22,6 +22,10 @@ litt over selvkost. Navnet er et arbeidsnavn og byttes ett sted: `NEXT_PUBLIC_AP
 - **Hytter.** Eieren legger inn hytte, pris, regler og ledige perioder.
 - **Bilder.** Opptil åtte bilder per hytte, valgt når hytta legges inn eller senere.
   Det første er forsidebildet. Bildene vises bare til dem som får se hytta.
+  Har hytta flere bilder, blar man i dem ved å sveipe: i hyttekortene i
+  hyttekretsen og under «Dine hytter», og i det store bildet på hyttesiden,
+  smakebiten og invitasjonssiden. Med mus brukes pilene over bildet, og med
+  tastatur piltastene.
 - **Tekstforslag til beskrivelsen.** Under beskrivelsesfeltet på siden for hytta
   står knappen «La AI skrive teksten». Eieren skriver stikkord i feltet, og en
   AI-tjeneste skriver et kort, nøkternt utkast ut fra stikkordene, bildene,
@@ -272,6 +276,8 @@ src/lib/photo-processing.ts  Forminsker bildene og fjerner opptaksdata (sharp)
 src/lib/photo-limits.ts   Grensene for antall og størrelse på bilder
 src/lib/description-assist.ts  Om tekstforslag er slått på, og taket per døgn
 src/components/description-field.tsx  Beskrivelsesfeltet med knappen for tekstforslag
+src/components/photo-swiper.tsx  Bilder man blar i ved å sveipe: raden, pilene, prikkene, hyttekortet
+src/components/photo-gallery.tsx  Det store bildet på hyttesiden, med de små bildene under
 src/app/bilder/[id]/      Adressen som viser et bilde, bak innlogging
 src/app/profilbilder/[id]/  Adressen som viser et profilbilde, bak innlogging
 src/app/(app)/profil/     Profilsiden, og adressen LinkedIn sender brukeren tilbake til

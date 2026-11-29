@@ -1750,8 +1750,12 @@ async function main() {
     await card.getByText("Hytta til Per Eier.", { exact: false }).waitFor();
     await card.getByText("Se smakebiten").waitFor();
     assert.equal(HIDDEN.test(await cards.innerText()), false, "kortet røper ikke navn, pris eller datoer");
-    // Bildet i kortet hentes, selv om medlemmet ikke ser hytta.
-    const src = await card.locator("img").getAttribute("src");
+    // Bildet i kortet hentes, selv om medlemmet ikke ser hytta. Bildet står over
+    // lenken med teksten, i samme kort.
+    const src = await cards
+      .locator("li", { has: partner.getByRole("link", { name: /Kragerø/ }) })
+      .locator('img[src^="/bilder/"]')
+      .getAttribute("src");
     assert.equal((await partner.request.get(`${BASE}${src}`)).status(), 200);
     await shot(partner, "26-smakebit-hyttekrets", cards);
     await card.click();
@@ -1869,6 +1873,171 @@ async function main() {
     await partner.getByRole("heading", { level: 1, name: "Sjøbua" }).waitFor();
     const mails = (await newMails()).slice(beforeAsk);
     assert.deepEqual(mails.filter((mail) => !mail.to.endsWith("@test.local")), []);
+  });
+
+  console.log("Sveipe i bildene");
+  // Sjøbua får tre bilder til, i hver sin farge. Pia ser Fjellro (ett bilde) og
+  // Sjøbua (fire bilder). Kari ser bare Sjøbua, som derfor står alene i et stort kort.
+  for (const [position, background] of [[10, "#f4c04e"], [11, "#173f57"], [12, "#b8312a"]]) {
+    const side = (width, height) =>
+      sharp({ create: { width, height, channels: 3, background } }).webp().toBuffer();
+    await pool.query(
+      `insert into "cabin_photo" ("cabin_id", "position", "width", "height", "full", "thumb")
+       values ($1, $2, 1200, 800, $3, $4)`,
+      [sjobua, position, await side(1200, 800), await side(640, 427)],
+    );
+  }
+
+  /** Raden med bilder man blar i, i et hyttekort eller på hyttesiden. */
+  const photoRow = (scope, name) => scope.getByRole("group", { name });
+  /** Hvilket bilde raden står på, om den står stille, og hvilke bilder som er hentet. */
+  const rowState = (row) =>
+    row.evaluate((el) => {
+      const index = Math.round(el.scrollLeft / el.clientWidth);
+      const images = [...el.querySelectorAll("img")];
+      return {
+        index,
+        still: Math.abs(el.scrollLeft - index * el.clientWidth) < 1,
+        images: images.length,
+        loaded: images.filter((img) => img.complete && img.naturalWidth > 0).length,
+      };
+    });
+  const standsOn = (row, index) =>
+    eventually(async () => {
+      const state = await rowState(row);
+      return state.index === index && state.still;
+    }, `raden stoppet ikke på bilde ${index + 1}`);
+  /**
+   * Sveiper med en finger over raden, slik man gjør på en telefon: fingeren
+   * settes ned, dras bortover og løftes. Nettleseren ruller raden selv.
+   */
+  async function swipe(page, row, direction = "neste") {
+    await row.scrollIntoViewIfNeeded();
+    const box = await row.boundingBox();
+    const y = box.y + box.height / 2;
+    const [from, to] = direction === "neste" ? [0.8, 0.2] : [0.2, 0.8];
+    const client = await page.context().newCDPSession(page);
+    const touch = (type, x) =>
+      client.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x: box.x + box.width * x, y }],
+      });
+    await touch("touchStart", from);
+    for (let step = 1; step <= 12; step++) {
+      await touch("touchMove", from + ((to - from) * step) / 12);
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    }
+    await touch("touchEnd");
+    await client.detach();
+  }
+
+  await partner.goto(`${BASE}/krets`);
+  const pictures = photoRow(partner, "Sjøbua, bilder");
+  const pictureCard = partner.locator("li", { has: pictures });
+  await check("et hyttekort med flere bilder henter bare de første, og siden er ikke bredere", async () => {
+    await pictures.scrollIntoViewIfNeeded();
+    await eventually(
+      async () => (await rowState(pictures)).loaded === 3,
+      "de første bildene i kortet ble ikke hentet",
+    );
+    assert.equal((await rowState(pictures)).images, 3, "det fjerde bildet hentes først når man blar");
+    // Hytta med ett bilde har ingenting å bla i, og ingen ekstra stopp for tastaturet.
+    await partner.getByRole("link", { name: /Fjellro/ }).waitFor();
+    assert.equal(await photoRow(partner, "Fjellro, bilder").count(), 0);
+    await shot(partner, "29-hyttekort-flere-bilder", pictureCard);
+  });
+  await check("et sveip på bildet blar til neste bilde uten å åpne hytta", async () => {
+    await swipe(partner, pictures);
+    await standsOn(pictures, 1);
+    await pictureCard.getByText("Bilde 2 av 4").waitFor({ state: "attached" });
+    assert.match(partner.url(), /\/krets$/);
+    await eventually(
+      async () => (await rowState(pictures)).loaded === 4,
+      "det neste bildet ble ikke hentet før man kom til det",
+    );
+    await shot(partner, "29b-hyttekort-neste-bilde", pictureCard);
+    await swipe(partner, pictures, "forrige");
+    await standsOn(pictures, 0);
+  });
+  await check("et trykk på bildet åpner hytta, og kortet har fortsatt én lenke å lese opp", async () => {
+    assert.equal(await pictureCard.getByRole("link").count(), 1);
+    await pictures.tap();
+    await partner.waitForURL(new RegExp(`/hytter/${sjobua}$`));
+    await partner.getByRole("heading", { level: 1, name: "Sjøbua" }).waitFor();
+  });
+  await check("med tastatur blar piltastene i bildene, og neste stopp er lenken til hytta", async () => {
+    await partner.goto(`${BASE}/krets`);
+    await partner.getByRole("heading", { name: "Din hyttekrets" }).waitFor();
+    await tabTo(partner, /Sjøbua, bilder/);
+    await partner.keyboard.press("ArrowRight");
+    await standsOn(pictures, 1);
+    await partner.keyboard.press("ArrowRight");
+    await standsOn(pictures, 2);
+    await partner.keyboard.press("ArrowLeft");
+    await standsOn(pictures, 1);
+    await partner.keyboard.press("Tab");
+    assert.match(await focusName(partner), /Sjøbua/);
+    await partner.keyboard.press("Enter");
+    await partner.waitForURL(new RegExp(`/hytter/${sjobua}$`));
+  });
+
+  await check("står hytta alene i et stort kort, blar man i det store bildet", async () => {
+    await kari.goto(`${BASE}/krets`);
+    const row = photoRow(kari, "Sjøbua, bilder");
+    await swipe(kari, row);
+    await standsOn(row, 1);
+    assert.match(kari.url(), /\/krets$/);
+    await eventually(async () => (await rowState(row)).loaded === 4, "bildene i det store kortet ble ikke hentet");
+    await shot(kari, "30-stort-kort-neste-bilde", kari.locator("li", { has: row }));
+  });
+
+  await check("på hyttesiden sveiper man i det store bildet, og de små bildene følger med", async () => {
+    await kari.goto(`${BASE}/hytter/${sjobua}`);
+    const row = photoRow(kari, "Sjøbua, bilder");
+    const small = (number) => kari.getByRole("button", { name: `Vis bilde ${number} av 4` });
+    assert.equal(await small(1).getAttribute("aria-pressed"), "true");
+    await swipe(kari, row);
+    await standsOn(row, 1);
+    await eventually(
+      async () => (await small(2).getAttribute("aria-pressed")) === "true",
+      "det lille bildet fulgte ikke med",
+    );
+    const second = kari.getByRole("img", { name: "Sjøbua, bilde 2 av 4" });
+    await eventually(
+      async () => second.evaluate((img) => img.complete && img.naturalWidth === 1200),
+      "det andre bildet ble ikke vist i full størrelse",
+    );
+    // Bare bildene: et skjermbilde av hele siden stiller raden tilbake til første bilde.
+    await shot(kari, "31-hytteside-neste-bilde", row.locator("xpath=../../.."));
+    // De små bildene velger fortsatt bilde, også når det ligger flere bilder unna.
+    await small(4).click();
+    await standsOn(row, 3);
+    await eventually(
+      async () => (await small(4).getAttribute("aria-pressed")) === "true",
+      "det siste lille bildet ble ikke merket som valgt",
+    );
+    await kari.getByRole("img", { name: "Sjøbua, bilde 4 av 4" }).waitFor();
+    await swipe(kari, row, "forrige");
+    await standsOn(row, 2);
+  });
+
+  await check("smakebiten kan også blas i, og bildene sier ikke hva hytta heter", async () => {
+    // Per slår på smakebiten igjen, og Anne ser kortet i hyttekretsen.
+    await pool.query(`update "cabin" set "teaser_enabled" = true where "id" = $1`, [sjobua]);
+    await anne.goto(`${BASE}/krets`);
+    const cards = teaserCards(anne);
+    const row = photoRow(cards, "Hytta i Kragerø, bilder");
+    await swipe(anne, row);
+    await standsOn(row, 1);
+    assert.match(anne.url(), /\/krets$/);
+    const labels = await cards
+      .locator("[aria-label]")
+      .evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")).join(" | "));
+    assert.equal(HIDDEN.test(`${labels} ${await cards.innerText()}`), false, "kortet røper ikke navn, pris eller datoer");
+    await shot(anne, "32-smakebit-neste-bilde", cards);
+    await row.tap();
+    await anne.waitForURL(new RegExp(`${teaserPath}$`));
+    await pool.query(`update "cabin" set "teaser_enabled" = false where "id" = $1`, [sjobua]);
   });
 
   console.log(`\n${passed} sjekker bestått i nettleser (390 × 844).`);
