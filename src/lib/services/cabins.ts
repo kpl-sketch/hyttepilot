@@ -123,6 +123,16 @@ export const coverPhotoId = sql<string | null>`(
 )`;
 
 /**
+ * Alle bildene til hytta, forsidebildet først. Bare ID-ene: selve bildene
+ * hentes gjennom /bilder/[id], som sjekker hvem som får se dem. Brukes i
+ * listene, der man blar gjennom bildene i hyttekortet. Tom liste uten bilder.
+ */
+export const photoIds = sql<string[]>`coalesce((
+  select array_agg(p.id order by p.position, p.created_at) from cabin_photo p
+  where p.cabin_id = "cabin"."id"
+), '{}')`;
+
+/**
  * Feltene andre enn eieren får se. Vipps-nummer, adresse, kartposisjon og
  * praktiske opplysninger er holdt utenfor og hentes bare der de skal vises.
  */
@@ -151,7 +161,7 @@ const publicCabin = {
 export async function listSharedCabins(actor: Actor) {
   const rows = await db
     .select({
-      cabin: publicCabin,
+      cabin: { ...publicCabin, photoIds },
       ownerName: user.name,
       ownerPhoto: profilePhotoVersion,
       sharedAt: cabinAccess.createdAt,
@@ -246,6 +256,7 @@ export async function listOwnCabins(actor: Actor) {
     .select({
       ...getTableColumns(cabin),
       coverPhotoId,
+      photoIds,
       sharedWith: sharedWithCount,
       pendingInvitations: pendingInvitationCount,
     })
