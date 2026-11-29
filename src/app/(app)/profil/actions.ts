@@ -8,7 +8,7 @@ import { appUrl } from "@/lib/brand";
 import { type FormState, toFormState } from "@/lib/errors";
 import { canFetchFromLinkedIn } from "@/lib/linkedin";
 import { linkedInAuthorizeUrl } from "@/lib/services/linkedin";
-import { updateOwnPhone } from "@/lib/services/profile";
+import { updateOwnName, updateOwnPhone } from "@/lib/services/profile";
 import { removeProfilePhoto, uploadProfilePhoto } from "@/lib/services/profile-photos";
 import { requireViewer } from "@/lib/session";
 import {
@@ -73,6 +73,24 @@ export async function removeProfilePhotoAction(): Promise<FormState> {
   }
   refresh();
   redirect("/profil?bilde=fjernet");
+}
+
+/**
+ * Retter navnet. Svaret vises under feltet, som for mobilnummeret. Navnet står
+ * også øverst på siden og i toppmenyen, så hele rammen hentes på nytt.
+ */
+export async function updateNameAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const viewer = await requireViewer();
+  try {
+    await updateOwnName(viewer, formData.get("name"));
+  } catch (error) {
+    return toFormState(error);
+  }
+  refresh();
+  return { ok: "Navnet er lagret." };
 }
 
 /**

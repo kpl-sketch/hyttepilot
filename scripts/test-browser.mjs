@@ -1617,6 +1617,40 @@ async function main() {
     await ola.reload();
     assert.equal(await field.inputValue(), "+46701234567");
   });
+  await check("navnet kan rettes på profilen, og står da øverst og i menyen", async () => {
+    await ola.goto(`${BASE}/profil`);
+    const panel = ola.locator("section").filter({ has: ola.getByRole("heading", { name: "Navn", exact: true }) });
+    const field = panel.getByLabel("Navn");
+    const before = await field.inputValue();
+    // Lenken ved navnet øverst fører ned til feltet.
+    await ola.getByRole("link", { name: "Rett navnet" }).click();
+    await eventually(
+      async () =>
+        await panel.getByRole("heading", { name: "Navn", exact: true }).evaluate((heading) => {
+          const { top, bottom } = heading.getBoundingClientRect();
+          return top >= 0 && bottom <= window.innerHeight;
+        }),
+      "lenken «Rett navnet» førte ikke til feltet",
+    );
+    // Ett tegn er ikke et navn.
+    await field.fill("O");
+    await panel.getByRole("button", { name: "Lagre navnet" }).click();
+    await panel.getByRole("alert").getByText("Skriv navnet ditt.").waitFor();
+    await field.fill(`${before}sen`);
+    await panel.getByRole("button", { name: "Lagre navnet" }).click();
+    await panel.getByRole("status").getByText("Navnet er lagret.").waitFor();
+    // Navnet øverst på siden og i menyen følger med uten at siden lastes på nytt.
+    await ola.getByRole("heading", { level: 2, name: `${before}sen`, exact: true }).waitFor();
+    await ola.getByRole("link", { name: `${before}sen`, exact: true }).waitFor();
+    await shot(ola, "24b-profil-navn", panel);
+    await shot(ola, "24c-profil-hele-siden");
+    await ola.reload();
+    assert.equal(await field.inputValue(), `${before}sen`);
+    // Tilbake til navnet resten av testen bruker.
+    await field.fill(before);
+    await panel.getByRole("button", { name: "Lagre navnet" }).click();
+    await ola.getByRole("heading", { level: 2, name: before, exact: true }).waitFor();
+  });
   await check("uten innlogging har de samme sidene ingen meny", async () => {
     const anonymous = await phone();
     for (const path of ["/hytteloftet", "/personvern", "/om", "/"]) {

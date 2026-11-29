@@ -9,10 +9,11 @@ import type { FormState } from "@/lib/errors";
 import { PLEDGE_VERSION } from "@/lib/pledge";
 import { phoneSchema } from "@/lib/services/cabins";
 import { claimInvitations, isInvitationToken } from "@/lib/services/invitations";
+import { nameSchema } from "@/lib/services/profile";
 import { getSessionUser } from "@/lib/session";
 
 const input = z.object({
-  name: z.string().trim().min(2, "Skriv navnet ditt.").max(80),
+  name: nameSchema,
   phone: phoneSchema,
   pledge: z.literal("on", "Du må gi Hytteløftet for å bli med."),
 });

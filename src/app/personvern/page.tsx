@@ -173,7 +173,8 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-xl font-bold">Innsyn og sletting</h2>
           <p className="mt-2">
-            Du kan be om å få se, rette eller slette opplysningene dine.
+            Navnet og mobilnummeret ditt retter du selv på profilen din. Du kan også be om å
+            få se, rette eller slette opplysningene dine.
             {CONTACT_EMAIL ? ` Send en e-post til ${CONTACT_EMAIL}.` : " Ta kontakt med den som inviterte deg."}
           </p>
         </section>

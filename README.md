@@ -35,6 +35,10 @@ litt over selvkost. Navnet er et arbeidsnavn og byttes ett sted: `NEXT_PUBLIC_AP
   forespørsler, hos eieren og på invitasjonen. Uten bilde vises forbokstaven.
   Henting fra LinkedIn er slått av uten `LINKEDIN_CLIENT_ID` og
   `LINKEDIN_CLIENT_SECRET`. Se «Profilbilde fra LinkedIn» under.
+- **Navn og mobilnummer.** Medlemmet retter navnet og mobilnummeret sitt selv på
+  `/profil`, for eksempel etter en skrivefeil på velkomstsiden. Navnet ligger ett
+  sted og leses derfra, så alle som ser navnet, ser det nye med en gang.
+  E-postadressen er det medlemmet logger inn med, og kan ikke endres.
 - **Adresse og vei.** Eieren legger inn adressen, med forslag fra Kartverkets
   adresseregister, og en nøyaktig kartposisjon. Låneren får adressen og lenker som
   viser veien i kartet når lånet er betalt. Før det ser låneren området, med et
@@ -258,7 +262,7 @@ src/lib/services/         Alle regler og tilgangssjekker. Start her.
   inbox-notices.ts          varsel til administratorene når det kommer e-post til innboksen
   photos.ts                 bilder: hvem får legge til, fjerne og se dem
   profile-photos.ts         profilbilde: hvem får se det, opplasting, fjerning, bildet på invitasjonen
-  profile.ts                brukerens egne opplysninger: rette mobilnummeret
+  profile.ts                brukerens egne opplysninger: rette navnet og mobilnummeret
   linkedin.ts               henter profilbildet fra LinkedIn: hva vi ber om, hva som lagres
   descriptions.ts           tekstforslag til beskrivelsen: hvem får be om det, hva som sendes ut, taket per døgn
   addresses.ts              adressesøk mot Kartverket, bare for hytteeiere

@@ -12,6 +12,7 @@ import { requireViewer } from "@/lib/session";
 import {
   removeProfilePhotoAction,
   startLinkedInAction,
+  updateNameAction,
   updatePhoneAction,
   uploadProfilePhotoAction,
 } from "./actions";
@@ -38,10 +39,12 @@ const NOTICES: Record<string, { text: string; ok: boolean }> = {
 };
 
 /**
- * Profilen: bildet av brukeren og mobilnummeret. Bildet hentes fra LinkedIn
- * med ett trykk når det er slått på (canFetchFromLinkedIn), eller lastes opp.
- * Hvem som ser bildet, står i src/lib/services/profile-photos.ts og gjengis på
- * siden. Mobilnummeret er det brukeren ga på velkomstsiden, og kan rettes her.
+ * Profilen: bildet av brukeren, navnet og mobilnummeret. Bildet hentes fra
+ * LinkedIn med ett trykk når det er slått på (canFetchFromLinkedIn), eller
+ * lastes opp. Hvem som ser bildet, står i src/lib/services/profile-photos.ts
+ * og gjengis på siden. Navnet og mobilnummeret er det brukeren ga på
+ * velkomstsiden, og kan rettes her. E-postadressen er det brukeren logger inn
+ * med, og kan ikke endres.
  */
 export default async function ProfilePage({ searchParams }: PageProps<"/profil">) {
   const viewer = await requireViewer();
@@ -77,6 +80,12 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profil">
           <div className="min-w-0">
             <h2 className="text-2xl font-bold break-words">{viewer.name}</h2>
             <p className="break-words text-muted">{viewer.email}</p>
+            {/* Feltet for navnet står lenger ned. Lenken gjør det lett å finne. */}
+            <p className="mt-1 text-sm">
+              <a href="#navn" className="underline">
+                Rett navnet
+              </a>
+            </p>
             <p className="mt-2 max-w-[44ch]">
               {photo
                 ? photo.source === "linkedin"
@@ -123,6 +132,34 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profil">
           Administratorene i {APP_NAME} kan se det. Du kan fjerne bildet når du vil.
         </p>
       </section>
+
+      <Panel className="mt-10 max-w-3xl">
+        <h2 id="navn" className="scroll-mt-6 text-xl font-bold">
+          Navn
+        </h2>
+        <p className="mt-2 max-w-[60ch]">
+          Navnet står ved hyttene du viser andre, i forespørsler og på invitasjoner du sender.
+          Skriv hele navnet, så folk kjenner deg igjen.
+        </p>
+        <ActionForm action={updateNameAction} className="mt-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Navn" className="w-full max-w-xs">
+              <Input
+                name="name"
+                autoComplete="name"
+                required
+                maxLength={80}
+                defaultValue={viewer.name}
+              />
+            </Field>
+            <SubmitButton variant="secondary">Lagre navnet</SubmitButton>
+          </div>
+        </ActionForm>
+        <p className="mt-4 max-w-[60ch] text-sm text-muted">
+          Retter du navnet, ser alle det nye med en gang. E-postadressen logger du inn med, og
+          den kan ikke endres her.
+        </p>
+      </Panel>
 
       <Panel className="mt-10 max-w-3xl">
         <h2 className="text-xl font-bold">Mobilnummer</h2>

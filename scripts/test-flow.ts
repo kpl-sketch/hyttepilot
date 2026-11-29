@@ -46,7 +46,7 @@ import {
   parsePosition,
 } from "../src/lib/position";
 import { positionInMapPage, resolveShortMapLink } from "../src/lib/services/map-links";
-import { updateOwnPhone } from "../src/lib/services/profile";
+import { updateOwnName, updateOwnPhone } from "../src/lib/services/profile";
 import { searchAddresses, searchLocations } from "../src/lib/services/addresses";
 import {
   cancelBooking,
@@ -1620,6 +1620,27 @@ async function main() {
     assert.equal(await phoneOf(lise), "91234567");
     assert.equal(await phoneOf(per), "91234567");
     assert.equal(await updateOwnPhone(ola, "912 34 567"), "91234567");
+  });
+  await check("brukeren kan rette navnet sitt, og eieren ser det nye", async () => {
+    const nameOf = async (who: Actor) =>
+      (await db.select({ name: user.name }).from(user).where(sql`${user.id} = ${who.id}`))[0].name;
+    // Et navn som er tomt, for kort eller for langt, endrer ingenting.
+    await refused(() => updateOwnName(ola, "   "), /Skriv navnet ditt/);
+    await refused(() => updateOwnName(ola, "O"), /Skriv navnet ditt/);
+    await refused(() => updateOwnName(ola, null), /Skriv navnet ditt/);
+    await refused(() => updateOwnName(ola, "a".repeat(81)), /høyst 80 tegn/);
+    assert.equal(await nameOf(ola), "Ola Venn");
+    // En skrivefeil rettes. Mellomrom og linjeskift i navnet slås sammen.
+    assert.equal(await updateOwnName(ola, "  Ola \n  Vennesen "), "Ola Vennesen");
+    assert.equal(await nameOf(ola), "Ola Vennesen");
+    // Forespørselen er sendt fra før. Eieren ser likevel det nye navnet.
+    const olas = (await listIncoming(per)).find((b) => b.booking.id === olasId);
+    assert.equal(olas?.borrowerName, "Ola Vennesen");
+    // Bare Olas eget navn er endret, og adressen han logger inn med, står som før.
+    assert.equal(await nameOf(lise), "Lise Venn");
+    assert.equal(await nameOf(per), "Per Eier");
+    assert.equal(olas?.borrowerEmail, "ola@test.local");
+    assert.equal(await updateOwnName(ola, "Ola Venn"), "Ola Venn");
   });
   await check("en forespørsel sperrer ikke kalenderen før eieren har sagt ja", async () => {
     assert.deepEqual((await getCalendar(persHytte)).taken, []);
