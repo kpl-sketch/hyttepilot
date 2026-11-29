@@ -6,7 +6,7 @@ import { cabin, cabinPhoto } from "../db/schema";
 import { type Actor, UserError } from "../errors";
 import { MAX_PHOTOS } from "../photo-limits";
 import { photoRows, processPhotos } from "../photo-processing";
-import { getOwnCabin, getVisibleCabin } from "./cabins";
+import { getOwnCabin, getVisibleCabin, showsTeaser } from "./cabins";
 import { getPreviewCabinId } from "./invitations";
 
 /** Bildene uten innhold: det sidene trenger for å vise dem. */
@@ -96,13 +96,16 @@ async function maySeeCabin(viewer: PhotoViewer, cabinId: string): Promise<boolea
   if ("invitationToken" in viewer) {
     return (await getPreviewCabinId(viewer.invitationToken)) === cabinId;
   }
-  return Boolean(await getVisibleCabin(viewer, cabinId));
+  if (await getVisibleCabin(viewer, cabinId)) return true;
+  // Smakebit: eieren lar alle som er med, se bildene (services/teasers.ts).
+  return showsTeaser(cabinId);
 }
 
 /**
  * Selve bildet, eller null hvis den som ser på, ikke får se hytta det hører
  * til. Reglene er de samme som for hytta: eieren, dem eieren har vist hytta
  * til, og administratorene. Lenken til en hytteinvitasjon som gjelder, viser bildene av den hytta.
+ * Har eieren slått på smakebit, ser alle som er logget inn, bildene.
  */
 export async function getPhotoForViewer(
   viewer: PhotoViewer,

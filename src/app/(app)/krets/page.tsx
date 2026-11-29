@@ -10,6 +10,7 @@ import { firstName } from "@/lib/emails";
 import { canFetchFromLinkedIn } from "@/lib/linkedin";
 import { listOwnCabins, listSharedCabins } from "@/lib/services/cabins";
 import { getCircle, getInvitationForViewer } from "@/lib/services/invitations";
+import { listTeasers } from "@/lib/services/teasers";
 import { CARD_GRID } from "@/lib/layout";
 import { requireViewer } from "@/lib/session";
 import { startLinkedInAction } from "../profil/actions";
@@ -33,14 +34,19 @@ function list(names: string[]): string {
  * Første side etter innlogging. Viser bare det som faktisk er delt: hyttene
  * andre har delt med brukeren, hyttene brukeren selv deler, og menneskene
  * det gjelder. Ingen medlemsliste og ingen hytter utenfor egne delinger.
+ *
+ * Unntaket er smakebitene: hytter der eieren selv har valgt å la alle som er
+ * med, se bildene, området, sengeplassene og navnet sitt. De gir ikke innsyn
+ * i hytta. Se services/teasers.ts.
  */
 export default async function CirclePage({ searchParams }: PageProps<"/krets">) {
   const viewer = await requireViewer();
-  const [{ invitasjon }, shared, own, circle] = await Promise.all([
+  const [{ invitasjon }, shared, own, circle, teasers] = await Promise.all([
     searchParams,
     listSharedCabins(viewer),
     listOwnCabins(viewer),
     getCircle(viewer),
+    listTeasers(viewer),
   ]);
   const invited =
     typeof invitasjon === "string" ? await getInvitationForViewer(viewer, invitasjon) : null;
@@ -156,6 +162,13 @@ export default async function CirclePage({ searchParams }: PageProps<"/krets">) 
               En hytte dukker opp her når eieren velger å vise deg den. Kjenner du en
               hytteeier som er med, kan du be om en invitasjon til {viewer.email}.
             </p>
+            {teasers.length > 0 && (
+              <p className="mt-2 max-w-[60ch]">
+                <a href="#smakebiter" className="font-semibold underline">
+                  Se hyttene du kan be om å få se
+                </a>
+              </p>
+            )}
           </Panel>
         ) : shared.length === 1 ? (
           // Én hytte får hele bredden: stort bilde, og det viktigste ved siden av.
@@ -225,6 +238,59 @@ export default async function CirclePage({ searchParams }: PageProps<"/krets">) 
         </p>
       </section>
 
+      {teasers.length > 0 && (
+        <section aria-labelledby="smakebiter" className="mb-12">
+          <h2 id="smakebiter" className="scroll-mt-24 text-3xl">
+            Hytter du kan be om å få se
+          </h2>
+          <p className="mt-2 max-w-[60ch] text-muted">
+            Eierne av disse hyttene lar alle som er med, se en smakebit. Spør eieren hvis du
+            vil se mer og kunne låne.
+          </p>
+          <ul className={`mt-5 ${CARD_GRID}`}>
+            {teasers.map((teaser) => (
+              <li key={teaser.id}>
+                <Link href={`/smakebit/${teaser.id}`} className="group block rounded-2xl">
+                  <CabinThumb photoId={teaser.coverPhotoId} card />
+                  <span className="mt-4 block">
+                    <span className="block font-display text-2xl leading-tight font-medium group-hover:underline">
+                      {teaser.area}
+                    </span>
+                    <span className="mt-2 block text-muted">
+                      {teaser.beds === 1 ? "1 sengeplass" : `${teaser.beds} sengeplasser`}. Hytta
+                      til {teaser.ownerName}.
+                    </span>
+                    <span className="mt-3 block">
+                      {teaser.ask.state === "none" ? (
+                        // Hele kortet er lenken. Dette ser ut som en knapp, men er ikke en egen lenke.
+                        <span className={buttonClass("secondary")}>Se smakebiten</span>
+                      ) : teaser.ask.state === "waiting" ? (
+                        <span className="inline-block rounded-2xl bg-fjord-soft px-3 py-1 leading-snug font-semibold text-pine">
+                          Du har spurt {firstName(teaser.ownerName)}. Svaret kommer på e-post.
+                        </span>
+                      ) : teaser.ask.state === "removed" ? (
+                        <span className="block text-muted">
+                          {firstName(teaser.ownerName)} har vist deg hytta før, og viser den
+                          ikke til deg nå.
+                        </span>
+                      ) : (
+                        <span className="block text-muted">
+                          Du spurte {formatDate(todayInOslo(teaser.ask.askedAt))}. Det ble ikke
+                          noe denne gangen.
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 max-w-[60ch] text-sm text-muted">
+            Hva hytta heter, pris og ledige datoer ser du først når eieren har sagt ja.
+          </p>
+        </section>
+      )}
+
       <section aria-labelledby="du-deler" className="mb-12">
         <h2 id="du-deler" className="text-3xl">
           Hytter du låner bort
@@ -265,6 +331,7 @@ export default async function CirclePage({ searchParams }: PageProps<"/krets">) 
                         sharedWith={cabin.sharedWith}
                         pending={cabin.pendingInvitations}
                         free={cabin.free}
+                        teaser={cabin.teaserEnabled}
                       />
                     </span>
                   </Link>
@@ -392,23 +459,31 @@ function SharingStatus({
   sharedWith,
   pending,
   free,
+  teaser,
 }: {
   sharedWith: number;
   pending: number;
   free: DateRange[];
+  /** Smakebiten er på: alle som er med, ser bildene, området og eierens navn. */
+  teaser: boolean;
 }) {
   const people =
     sharedWith === 0
       ? pending > 0
         ? `Ingen ser hytta ennå. ${pending === 1 ? "Én invitasjon" : `${pending} invitasjoner`} venter.`
-        : "Privat. Bare du ser den."
+        : teaser
+          ? "Bare du ser hele hytta."
+          : "Privat. Bare du ser den."
       : `${sharedWith === 1 ? "Én person" : `${sharedWith} personer`} ser hytta.`;
   return (
     <>
       <span className="mt-3 block">
         <Free free={free} empty="Ingen ledige datoer." />
       </span>
-      <span className="mt-2 block text-muted">{people}</span>
+      <span className="mt-2 block text-muted">
+        {people}
+        {teaser && " Smakebiten er på."}
+      </span>
     </>
   );
 }

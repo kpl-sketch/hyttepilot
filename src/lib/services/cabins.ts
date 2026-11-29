@@ -115,7 +115,7 @@ function parse<T>(schema: z.ZodType<T>, data: unknown): T {
  * Tabellnavnene er skrevet rett ut, fordi Drizzle ellers fjerner dem i
  * spørringer mot én tabell, og da peker `id` på feil tabell.
  */
-const coverPhotoId = sql<string | null>`(
+export const coverPhotoId = sql<string | null>`(
   select p.id from cabin_photo p
   where p.cabin_id = "cabin"."id"
   order by p.position, p.created_at
@@ -209,6 +209,20 @@ export async function getVisibleCabin(actor: Actor, cabinId: string) {
   if (granted) return { ...row, access: "shared" as CabinAccessReason };
   if (actor.isAdmin) return { ...row, access: "admin" as CabinAccessReason };
   return null;
+}
+
+/**
+ * Smakebiten av hytta er på (services/teasers.ts). Da får alle som er logget
+ * inn, se bildene. Gir ikke innsyn i noe annet om hytta.
+ */
+export async function showsTeaser(cabinId: string): Promise<boolean> {
+  if (!z.uuid().safeParse(cabinId).success) return false;
+  const [row] = await db
+    .select({ on: cabin.teaserEnabled })
+    .from(cabin)
+    .where(eq(cabin.id, cabinId))
+    .limit(1);
+  return row?.on === true;
 }
 
 /** Så mange har eieren delt hytta med. */

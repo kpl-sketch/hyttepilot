@@ -83,6 +83,37 @@ export function accessRequestMail(
 }
 
 /**
+ * Til eieren: et medlem har sett smakebiten av hytta og ber om å få se mer
+ * (services/teasers.ts). Hilsenen kommer fra medlemmet, og lenker i den er
+ * byttet ut før den kommer hit.
+ */
+export function teaserRequestMail(
+  to: string,
+  info: {
+    requesterName: string;
+    cabinName: string;
+    message: string;
+    /** Måneden medlemmet ble med, for eksempel «november 2026». */
+    memberSince: string;
+    /** Hvem som inviterte medlemmet, hvis invitasjonen fortsatt gjelder. */
+    invitedBy: string | null;
+    /** Dagen fristen går ut (ÅÅÅÅ-MM-DD). */
+    deadline: string;
+    link: string;
+  },
+): Mail {
+  const first = firstName(info.requesterName);
+  const background = info.invitedBy
+    ? `${first} ble med i ${APP_NAME} i ${info.memberSince}, invitert av ${info.invitedBy}.`
+    : `${first} ble med i ${APP_NAME} i ${info.memberSince}.`;
+  return {
+    to,
+    subject: `${info.requesterName} vil se ${info.cabinName}`,
+    text: `${info.requesterName} har sett smakebiten av ${info.cabinName} og spør om å få se mer.\n\nHilsen fra ${first}:\n«${info.message}»\n\n${background}\n\nSier du ja, ser ${first} hele hytta og kan spørre om å låne den. Du svarer fortsatt ja eller nei på hvert opphold. Velger du «Ikke nå», får ${first} ingen beskjed.\n\nSvar her:\n${info.link}\n\nSvar innen ${formatDate(info.deadline)}. Etter det regner ${first} med et nei.\n\nDu får denne e-posten fordi du har slått på smakebit for ${info.cabinName}. Du kan slå den av på siden for hytta.${sign}`,
+  };
+}
+
+/**
  * Invitasjon fra en administrator: slipper mottakeren inn i tjenesten, uten
  * tilgang til noen hytter. Med `requested` har mottakeren selv bedt om
  * invitasjonen i skjemaet på /be-om-invitasjon, og e-posten sier det først.

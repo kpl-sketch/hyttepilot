@@ -42,6 +42,15 @@ litt over selvkost. Navnet er et arbeidsnavn og byttes ett sted: `NEXT_PUBLIC_AP
 - **Privat som utgangspunkt.** En ny hytte ser bare eieren. Eieren velger selv
   hvem som får se hver hytte. Det å eie en hytte eller være administrator gir
   ikke innsyn i andres.
+- **Smakebit.** Eieren kan la alle som er med, se en smakebit av hytta: bildene,
+  området på kart, antall sengeplasser og eierens navn. Ikke hva hytta heter,
+  pris, ledige datoer eller adresse. Smakebiten er av til eieren slår den på, på
+  siden for hytta. Medlemmer ser smakebitene under «Hytter du kan be om å få se»
+  i hyttekretsen, og ber om å få se mer med en hilsen (`/smakebit/<id>`). Eieren
+  får e-post og svarer under Forespørsler: «Vis … hytta» gir innsyn som en vanlig
+  deling, «Ikke nå» gir ingen beskjed. Den som ikke har hørt noe innen 14 dager,
+  regner med et nei. Et medlem spør én gang per hytte og kan ha tre spørsmål ute
+  samtidig. Reglene ligger i `src/lib/services/teasers.ts`.
 - **Personlige invitasjoner.** Eieren deler én hytte med én person og ser
   mottaker, hytte, tilgang og e-posten før noe sendes. Invitasjonen gjelder i 30
   dager og kan trekkes tilbake.
@@ -81,8 +90,8 @@ kan låne, eie og dele. Forskjellen ligger i hva som er delt med hvem.
 
 | Hvem | Kan |
 |---|---|
-| Alle som er med | Se hyttene som er delt med dem, og be om å låne. Legge inn egen hytte. |
-| Eieren av en hytte | Velge hvem som ser hytta, åpne datoer, svare ja eller nei, markere betalt, avlyse, slutte å dele. |
+| Alle som er med | Se hyttene som er delt med dem, og be om å låne. Se smakebiter og be eieren om å få se mer. Legge inn egen hytte. |
+| Eieren av en hytte | Velge hvem som ser hytta, slå smakebit på og av, åpne datoer, svare ja eller nei, markere betalt, avlyse, slutte å dele. |
 | Den en hytte er delt med | Se hytta, bildene, prisen og ledige datoer, og sende forespørsler. Kan ikke dele hytta videre. |
 | Administrator (`ADMIN_EMAILS`) | Slippe en person inn i tjenesten uten å dele en hytte, og svare dem som har bedt om invitasjon. Ser ellers akkurat det samme som alle andre. |
 
@@ -91,6 +100,9 @@ kan låne, eie og dele. Forskjellen ligger i hva som er delt med hvem.
 - Innsyn i en hytte følger av én ting: en rad i tabellen `cabin_access`. Den
   lages bare når eieren aktivt deler. Sjekken ligger i `getVisibleCabin` i
   `src/lib/services/cabins.ts`, og sider, bilder og forespørsler går gjennom den.
+- En smakebit gir ikke innsyn. Den viser bare feltene fra `getTeaser` og
+  `listTeasers` i `src/lib/services/teasers.ts`, og bildene. Raden i
+  `cabin_access` lages først når eieren svarer ja til den som spør.
 - En invitasjon (`invitation`) er personlig. Tilgangen gis til den som logger inn
   med adressen invitasjonen ble sendt til. Lenken i e-posten
   (`/invitasjon/<nøkkel>`) gir ingen tilgang alene.
@@ -239,6 +251,7 @@ src/lib/db/schema.ts      Datamodellen. Én fil, alle tabeller.
 src/lib/services/         Alle regler og tilgangssjekker. Start her.
   invitations.ts            hvem slipper inn, deling, invitasjoner, invitasjonssiden, godkjenning av andre adresser, hyttekretsen
   cabins.ts                 hytter, hvem som ser hva, ledige perioder
+  teasers.ts                smakebit: hva alle som er med, får se, be om å få se, eierens svar
   bookings.ts               forespørsel, ja/nei, betalt, avlysning
   reminders.ts              påminnelse til eieren før feriene når hytta står ledig
   inbox.ts                  den felles innboksen hos Resend, bare for administratorer

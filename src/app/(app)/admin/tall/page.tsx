@@ -10,6 +10,7 @@ import {
   MIN_MEMBERS_FOR_CONCLUSION,
   type PilotMetrics,
 } from "@/lib/services/metrics";
+import { getTeaserMetrics } from "@/lib/services/teasers";
 import { requireViewer } from "@/lib/session";
 import { AdminTabs } from "../tabs";
 
@@ -22,7 +23,11 @@ export const metadata: Metadata = { title: "Tall" };
 export default async function MetricsPage() {
   const viewer = await requireViewer();
   if (!viewer.isAdmin) notFound();
-  const [m, weeks] = await Promise.all([getPilotMetrics(viewer), getWeeklyMetrics(viewer)]);
+  const [m, weeks, teaser] = await Promise.all([
+    getPilotMetrics(viewer),
+    getWeeklyMetrics(viewer),
+    getTeaserMetrics(viewer),
+  ]);
 
   return (
     <>
@@ -138,6 +143,27 @@ export default async function MetricsPage() {
             label="Lånere som viser egen hytte"
             value={int(m.borrowersWhoShare)}
             note="Har fått ja som låner, og viser selv en hytte til noen"
+          />
+        </Tiles>
+      </Section>
+
+      <Section title="Smakebit">
+        <p className="mb-4 max-w-[60ch] text-muted">
+          Eiere kan la alle som er med, se en smakebit av hytta og be om å få se mer.
+          Tallene viser om det fører til at flere spør om å låne.
+        </p>
+        <Tiles>
+          <Tile label="Hytter med smakebit" value={int(teaser.cabinsOn)} />
+          <Tile label="Har bedt om å få se" value={int(teaser.asked)} note="Spørsmål i alt" />
+          <Tile
+            label="Fikk ja"
+            value={pct(teaser.shown, teaser.asked)}
+            note={`${int(teaser.shown)} av ${int(teaser.asked)}`}
+          />
+          <Tile
+            label="Spurte om å låne etterpå"
+            value={pct(teaser.askedToBorrow, teaser.shown)}
+            note={`${int(teaser.askedToBorrow)} av ${int(teaser.shown)} som fikk ja`}
           />
         </Tiles>
       </Section>

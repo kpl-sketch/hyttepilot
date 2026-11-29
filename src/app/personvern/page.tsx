@@ -65,6 +65,7 @@ export default function PrivacyPage() {
             <li>Tidspunktet du ga Hytteløftet.</li>
             <li>Hytter du legger inn: navn, sted, adresse, kartposisjon, beskrivelse, bilder, pris, regler, Vipps-nummer og praktiske opplysninger. Opptaksdata i bildene, som GPS-posisjon, fjernes før bildene lagres.</li>
             <li>Forespørsler du sender eller får, med datoer, antall personer, pris og meldinger.</li>
+            <li>Om du har slått på smakebit for en hytte. Hvem som har bedt om å få se en hytte etter å ha sett smakebiten, hilsenen de skrev, når de spurte, og om eieren sa ja.</li>
             <li>Hvem som har invitert hvem, hvilken hytte invitasjonen gjelder, og en hilsen hvis avsenderen skrev en.</li>
             <li>Innlogginger: tidspunkt, IP-adresse og nettlesertype.</li>
             <li>
@@ -107,11 +108,13 @@ export default function PrivacyPage() {
           <h2 className="text-xl font-bold">Hvem ser hva</h2>
           <ul className="mt-2 list-disc space-y-1 pl-6">
             <li>En hytte er privat til eieren velger hvem som får se den. Bare eieren, de eieren har valgt, og administratorene ser hytta, bildene og navnet på eieren.</li>
+            <li>Eieren kan slå på smakebit for en hytte. Da ser alle som er med og logget inn, bildene, området på kart, antall sengeplasser og navnet på eieren. De ser ikke hva hytta heter, beskrivelse, pris, regler, ledige datoer, adresse, kartposisjon, Vipps-nummer eller bildet og mobilnummeret til eieren. Smakebiten er av til eieren slår den på, og eieren kan slå den av igjen.</li>
+            <li>Ber du om å få se en hytte etter å ha sett smakebiten, ser eieren navnet ditt, profilbildet ditt, hilsenen du skrev, hvilken måned du ble med, og hvem som inviterte deg. Ingen andre ser at du har spurt. Du får e-post hvis eieren sier ja. Sier eieren nei, får du ingen beskjed.</li>
             <li>Det å eie en hytte gir ikke innsyn i andres hytter.</li>
             <li>Administratorene ser alle hytter slik lånerne ser dem: bilder, beskrivelse, pris, regler, ledige datoer og området på kart. De ser også hvor mange som ser hver hytte, har spurt om å låne den og har lånt den. De ser ikke adresse, kartposisjon, Vipps-nummer eller praktiske opplysninger, og ikke hvem som har spurt eller lånt. De kan ikke spørre om å låne en hytte eieren ikke har vist dem.</li>
-            <li>Du ser navnet på dem som viser deg en hytte, og dem du viser din. Ingen ser en liste over alle som er med.</li>
+            <li>Du ser navnet på dem som viser deg en hytte, og dem du viser din. Du ser også navnet på eiere som har slått på smakebit. Ingen ser en liste over alle som er med.</li>
             <li>Bare administratorene ser hvem som har bedt om invitasjon, og hva de skrev. Vi sender ingen e-post til adressen før en administrator har valgt å invitere.</li>
-            <li>Profilbildet ditt står ved navnet ditt, og bare der navnet vises fra før: hos dem du viser en hytte til, hos dem som viser deg sin, i forespørsler mellom eier og låner, og hos eieren som skal godkjenne deg. Administratorene kan se det. Andre medlemmer ser det ikke. Du kan fjerne bildet når du vil.</li>
+            <li>Profilbildet ditt står ved navnet ditt, og bare der navnet vises fra før: hos dem du viser en hytte til, hos dem som viser deg sin, i forespørsler mellom eier og låner, hos eieren som skal godkjenne deg, og hos eieren du har bedt om å få se hytta til. Administratorene kan se det. Andre medlemmer ser det ikke. Du kan fjerne bildet når du vil.</li>
             <li>Eieren ser navnet på dem som ser hytta, og adressen eieren selv skrev inn i invitasjonen.</li>
             <li>Åpnes en invitasjonslenke uten innlogging, vises navnet og profilbildet til den som inviterer, og en maskert e-postadresse. Gjelder invitasjonen en hytte, vises også bildene av hytta og området på kart. Det gjelder bare så lenge invitasjonen ikke er trukket tilbake eller utløpt.</li>
             <li>Eieren ser navn, e-postadresse og mobilnummer til den som sender en forespørsel.</li>

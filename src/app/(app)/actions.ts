@@ -39,6 +39,12 @@ import { suggestDescription } from "@/lib/services/descriptions";
 import { declineJoinRequest, inviteFromJoinRequest } from "@/lib/services/join-requests";
 import { addCabinPhotos, makeCoverPhoto, removeCabinPhoto } from "@/lib/services/photos";
 import { setIdleReminders } from "@/lib/services/reminders";
+import {
+  answerNotNow,
+  askToSee,
+  setTeaser,
+  showCabinToAsker,
+} from "@/lib/services/teasers";
 import { requireViewer } from "@/lib/session";
 
 /*
@@ -416,6 +422,72 @@ export async function declineAccessRequestAction(
     return toFormState(error);
   }
   redirect(`/mine-hytter/${cabinId}?endret=avslatt#deling`);
+}
+
+/* --------------------------------- Smakebit --------------------------------- */
+
+/** Eieren slår smakebiten på eller av for én hytte. */
+export async function setTeaserAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const viewer = await requireViewer();
+  const on = text(formData, "on") === "1";
+  try {
+    await setTeaser(viewer, text(formData, "cabinId"), on);
+  } catch (error) {
+    return toFormState(error);
+  }
+  refresh();
+  return {
+    ok: on
+      ? "Smakebiten er på. Alle som er med, kan se den og spørre deg."
+      : "Smakebiten er av. Bare du og de du har valgt, ser hytta.",
+  };
+}
+
+/** Medlemmet ber eieren om å få se hytta bak en smakebit. */
+export async function askToSeeAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const viewer = await requireViewer();
+  const cabinId = text(formData, "cabinId");
+  try {
+    await askToSee(viewer, cabinId, text(formData, "message"));
+  } catch (error) {
+    return toFormState(error);
+  }
+  // Tjenestelaget har sjekket at dette er en hytte med smakebit.
+  redirect(`/smakebit/${cabinId}?sendt=1`);
+}
+
+/*
+ * Når eieren har svart, forsvinner spørsmålet fra siden. Bekreftelsen vises
+ * derfor øverst på Forespørsler etter en videresending, ikke ved knappen.
+ */
+
+/** Eieren sier ja til en som har bedt om å få se hytta. */
+export async function showCabinToAskerAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const viewer = await requireViewer();
+  let emailAccepted: boolean;
+  try {
+    ({ emailAccepted } = await showCabinToAsker(viewer, text(formData, "requestId")));
+  } catch (error) {
+    return toFormState(error);
+  }
+  redirect(`/foresporsler?svar=${emailAccepted ? "vist" : "vist-uten-epost"}`);
+}
+
+/** Eieren velger «Ikke nå» til en som har bedt om å få se hytta. */
+export async function answerNotNowAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const viewer = await requireViewer();
+  try {
+    await answerNotNow(viewer, text(formData, "requestId"));
+  } catch (error) {
+    return toFormState(error);
+  }
+  redirect("/foresporsler?svar=ikke-na");
 }
 
 /* ------------------------------ Administrasjon ------------------------------ */

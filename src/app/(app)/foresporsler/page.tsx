@@ -11,15 +11,20 @@ import {
   Textarea,
 } from "@/components/ui";
 import { avatarSrc } from "@/lib/avatar";
-import { formatRange, nightsBetween } from "@/lib/dates";
+import { APP_NAME } from "@/lib/brand";
+import { formatDate, formatRange, nightsBetween } from "@/lib/dates";
+import { firstName } from "@/lib/emails";
 import { directionLinks } from "@/lib/position";
 import { formatKroner } from "@/lib/pricing";
 import { listIncoming, listOutgoing } from "@/lib/services/bookings";
+import { listTeaserRequests } from "@/lib/services/teasers";
 import { requireViewer } from "@/lib/session";
 import {
+  answerNotNowAction,
   cancelBookingAction,
   decideBookingAction,
   markPaidAction,
+  showCabinToAskerAction,
 } from "../actions";
 
 export const metadata: Metadata = { title: "Forespørsler" };
@@ -31,11 +36,21 @@ function stay(startDate: string, endDate: string, guests: number) {
 
 export default async function RequestsPage({ searchParams }: PageProps<"/foresporsler">) {
   const viewer = await requireViewer();
-  const [{ sendt }, incoming, outgoing] = await Promise.all([
+  const [{ sendt, svar }, incoming, outgoing, wantToSee] = await Promise.all([
     searchParams,
     listIncoming(viewer),
     listOutgoing(viewer),
+    listTeaserRequests(viewer),
   ]);
+  // Svaret til en som ba om å få se en hytte. Spørsmålet er da borte fra siden.
+  const answered =
+    svar === "vist"
+      ? "Personen ser nå hytta og har fått beskjed på e-post."
+      : svar === "vist-uten-epost"
+        ? "Personen ser nå hytta, men e-posten med beskjed ble ikke sendt. Si gjerne fra selv."
+        : svar === "ikke-na"
+          ? "Du valgte «Ikke nå». Personen får ingen beskjed."
+          : null;
 
   return (
     <>
@@ -45,6 +60,63 @@ export default async function RequestsPage({ searchParams }: PageProps<"/forespo
         <p role="status" className="mb-8 rounded-xl bg-window p-4 font-semibold">
           Forespørselen er sendt. Du får e-post når eieren har svart.
         </p>
+      )}
+
+      {answered && (
+        <p role="status" className="mb-8 max-w-[60ch] rounded-xl bg-window p-4 font-semibold">
+          {answered}
+        </p>
+      )}
+
+      {wantToSee.length > 0 && (
+        <section aria-labelledby="vil-se" className="mb-12">
+          <h2 id="vil-se" className="scroll-mt-24 text-2xl font-bold">
+            Vil se hytta di
+          </h2>
+          <p className="mt-1 mb-4 max-w-[60ch] text-muted">
+            De har sett smakebiten og spør om å få se mer. Det gjelder ikke et opphold ennå.
+          </p>
+          <div className="space-y-4">
+            {wantToSee.map((request) => {
+              const first = firstName(request.name);
+              return (
+                <Panel key={request.id}>
+                  <h3 className="flex items-center gap-3 text-xl font-bold">
+                    <Avatar name={request.name} src={avatarSrc(request.userId, request.photo)} />
+                    <span>
+                      {request.name} vil se {request.cabinName}
+                    </span>
+                  </h3>
+                  <p className="mt-2 max-w-[60ch] text-muted">
+                    Med i {APP_NAME} siden {request.memberSince}.
+                    {request.invitedBy && ` Invitert av ${request.invitedBy}.`}
+                  </p>
+                  <blockquote className="mt-3 max-w-[60ch] border-l-4 border-window pl-4 break-words whitespace-pre-line">
+                    {request.message}
+                  </blockquote>
+                  <div className="mt-4 flex flex-wrap items-start gap-3">
+                    <ActionForm action={showCabinToAskerAction}>
+                      <input type="hidden" name="requestId" value={request.id} />
+                      <SubmitButton>Vis {first} hytta</SubmitButton>
+                    </ActionForm>
+                    <ActionForm action={answerNotNowAction}>
+                      <input type="hidden" name="requestId" value={request.id} />
+                      <SubmitButton variant="secondary">
+                        Ikke nå<span className="sr-only"> til {request.name}</span>
+                      </SubmitButton>
+                    </ActionForm>
+                  </div>
+                  <p className="mt-3 max-w-[60ch] text-sm text-muted">
+                    Sier du ja, ser {first} hele hytta og kan spørre om å låne den. Du svarer
+                    fortsatt på hvert opphold. Velger du «Ikke nå», får {first} ingen beskjed.
+                    Svar innen {formatDate(request.deadline)}. Etter det regner {first} med et
+                    nei.
+                  </p>
+                </Panel>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {incoming.length > 0 && (

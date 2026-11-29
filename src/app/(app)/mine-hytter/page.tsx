@@ -47,8 +47,11 @@ export default async function MyCabinsPage() {
                 <span className="mt-1 block">
                   <span className="font-semibold">
                     {cabin.sharedWith === 0
-                      ? "Privat. Bare du ser den."
+                      ? cabin.teaserEnabled
+                        ? "Bare du ser hele hytta."
+                        : "Privat. Bare du ser den."
                       : `${cabin.sharedWith === 1 ? "Én person" : `${cabin.sharedWith} personer`} ser hytta.`}
+                    {cabin.teaserEnabled && " Smakebiten er på."}
                   </span>{" "}
                   {cabin.free.length > 0
                     ? `Ledig: ${formatRange(cabin.free[0].startDate, cabin.free[0].endDate)}${cabin.free.length > 1 ? " med flere" : ""}.`

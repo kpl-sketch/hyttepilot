@@ -16,6 +16,7 @@ import { MAX_PHOTOS } from "@/lib/photo-limits";
 import { getCalendar, getOwnCabin } from "@/lib/services/cabins";
 import { listCabinSharing } from "@/lib/services/invitations";
 import { listCabinPhotos } from "@/lib/services/photos";
+import { listTeaserRequests } from "@/lib/services/teasers";
 import { requireViewer } from "@/lib/session";
 import {
   addAvailabilityAction,
@@ -28,6 +29,7 @@ import {
   revokeAccessAction,
   revokeInvitationAction,
   setIdleRemindersAction,
+  setTeaserAction,
   updateCabinAction,
 } from "../../actions";
 
@@ -75,11 +77,15 @@ export default async function ManageCabinPage({
   const cabin = await getOwnCabin(viewer, id);
   if (!cabin) notFound();
 
-  const [calendar, sharing, photos] = await Promise.all([
+  const [calendar, sharing, photos, wantToSee] = await Promise.all([
     getCalendar(cabin.id),
     listCabinSharing(viewer, cabin.id),
     listCabinPhotos(cabin.id),
+    listTeaserRequests(viewer),
   ]);
+  // De som har sett smakebiten av denne hytta og venter på svar.
+  const asking = wantToSee.filter((request) => request.cabinId === cabin.id).length;
+  const teaserOn = cabin.teaserEnabled;
   const people = sharing?.people ?? [];
   const invitations = sharing?.invitations ?? [];
   const requests = sharing?.requests ?? [];
@@ -127,7 +133,12 @@ export default async function ManageCabinPage({
           <Step done={isShared} number={3} title="Vis hytta til noen du kjenner" href="#deling">
             {isShared
               ? `${list(people.map((p) => p.name))} ser hytta.`
-              : "Bare du ser hytta."}
+              : teaserOn
+                ? "Bare du ser hele hytta."
+                : "Bare du ser hytta."}
+            {teaserOn && " Smakebiten er på."}
+            {asking > 0 &&
+              ` ${asking === 1 ? "Én person" : `${asking} personer`} ber om å få se hytta.`}
             {invitations.length > 0 &&
               ` ${invitations.length === 1 ? "Én invitasjon" : `${invitations.length} invitasjoner`} venter.`}
             {requests.length > 0 &&
@@ -212,6 +223,16 @@ export default async function ManageCabinPage({
             Bare du og de du velger her, ser hytta, i tillegg til tjenestens
             administratorer. Andre hytteeiere ser den ikke. De du velger, kan se hytta og
             spørre om å låne den. De kan ikke vise den til andre.
+            {teaserOn && (
+              <>
+                {" "}
+                Smakebiten er på, så alle som er med, ser{" "}
+                <a href="#smakebit" className="underline">
+                  bildene, området og navnet ditt
+                </a>
+                .
+              </>
+            )}
           </p>
           <p className="mt-3 max-w-[60ch]">
             <a href={previewHref(cabin.id)} className="font-semibold underline">
@@ -376,6 +397,76 @@ export default async function ManageCabinPage({
         </Panel>
 
         <Panel>
+          <h2 id="smakebit" className="scroll-mt-6 text-2xl font-bold">
+            Smakebit for alle som er med
+          </h2>
+          <p className="mt-1 max-w-[60ch] text-muted">
+            {teaserOn
+              ? "Smakebiten er på. Alle som er med, kan se den og spørre deg om å få se mer. Du sier ja eller nei til hver enkelt."
+              : "Vil du at flere skal oppdage hytta? Da kan alle som er med, se en smakebit og spørre deg om å få se mer. Du sier ja eller nei til hver enkelt."}
+          </p>
+          <div className="mt-4 grid max-w-[60ch] gap-4 sm:grid-cols-2">
+            <div>
+              <h3 className="font-bold">Smakebiten viser</h3>
+              <ul className="mt-1 list-disc pl-5">
+                <li>Bildene</li>
+                <li>Området på kartet, ikke adressen</li>
+                <li>Antall sengeplasser</li>
+                <li>Navnet ditt</li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="font-bold">Den viser aldri</h3>
+              <ul className="mt-1 list-disc pl-5">
+                <li>Hva hytta heter</li>
+                <li>Pris og ledige datoer</li>
+                <li>Adresse og nøyaktig sted</li>
+                <li>Bildet ditt og mobilnummeret ditt</li>
+              </ul>
+            </div>
+          </div>
+          <p className="mt-4 max-w-[60ch]">
+            <a href={`/smakebit/${cabin.id}`} className="font-semibold underline">
+              Se smakebiten slik andre ser den
+            </a>
+          </p>
+          {asking > 0 && (
+            <p className="mt-4 max-w-[60ch] rounded-xl border-2 border-window p-4">
+              {asking === 1
+                ? "Én person har sett smakebiten og ber om å få se hytta."
+                : `${asking} personer har sett smakebiten og ber om å få se hytta.`}{" "}
+              <a href="/foresporsler#vil-se" className="font-semibold underline">
+                Svar under Forespørsler
+              </a>
+            </p>
+          )}
+          {!teaserOn && photos.length === 0 ? (
+            <p className="mt-4 max-w-[60ch]">
+              Legg inn minst ett bilde først. Smakebiten viser bildene av hytta.
+            </p>
+          ) : (
+            <ActionForm
+              action={setTeaserAction}
+              className="mt-4"
+              confirm={
+                teaserOn && asking > 0
+                  ? `Slå av smakebiten? ${asking === 1 ? "Den ene som venter på svar, får" : `De ${asking} som venter på svar, får`} da ikke se hytta, og får ingen beskjed.`
+                  : undefined
+              }
+            >
+              <input type="hidden" name="cabinId" value={cabin.id} />
+              <input type="hidden" name="on" value={teaserOn ? "0" : "1"} />
+              <SubmitButton variant={teaserOn ? "secondary" : "primary"}>
+                {teaserOn ? "Slå av smakebiten" : "Slå på smakebiten"}
+              </SubmitButton>
+            </ActionForm>
+          )}
+          <p className="mt-3 max-w-[60ch] text-sm text-muted">
+            Du kan slå av når som helst. De du alt har vist hytta til, ser den som før.
+          </p>
+        </Panel>
+
+        <Panel>
           <h2 id="paminnelser" className="scroll-mt-6 text-2xl font-bold">
             Påminnelse før feriene
           </h2>
@@ -397,6 +488,7 @@ export default async function ManageCabinPage({
           <h2 className="text-2xl font-bold">Bilder</h2>
           <p className="mt-1 max-w-[60ch] text-muted">
             Alle som får se hytta, ser bildene. Forsidebildet vises også i listen over hytter.
+            {teaserOn && " Smakebiten er på, så alle som er med, ser bildene."}
           </p>
 
           {photos.length > 0 && (

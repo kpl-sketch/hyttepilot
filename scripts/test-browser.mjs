@@ -398,7 +398,7 @@ async function openDates(page, from, to) {
 
 async function main() {
   await pool.query(
-    `truncate "booking", "availability", "cabin_photo", "cabin_access", "invitation", "cabin", "profile_photo", "profile", "login_throttle", "verification", "session", "account", "user", "join_request" cascade`,
+    `truncate "booking", "availability", "cabin_photo", "cabin_access", "invitation", "cabin", "profile_photo", "profile", "login_throttle", "verification", "session", "account", "user", "join_request", "teaser_request" cascade`,
   );
 
   console.log("Administrator og første hytteeier");
@@ -1654,6 +1654,185 @@ async function main() {
     });
     const accesses = await pool.query(`select count(*)::int as n from "cabin_access"`);
     assert.equal(accesses.rows[0].n, 3, "Sjøbua er delt med Kari og Ola. Fjellro bare med Pia, som eieren godkjente");
+  });
+
+  console.log("Smakebit");
+  // Per eier Sjøbua i Kragerø, som har ett bilde. Pia ser bare Fjellro og har
+  // ingen forbindelse til Per. Anne er administrator og har ikke fått se Sjøbua.
+  const teaserPath = `/smakebit/${sjobua}`;
+  const HIDDEN = /Sjøbua|Fjellvegen|Nøkkelboks|\bkr\b|Ledig/;
+  const GREETING = "Hei Per! Vi møttes hos Kari i sommer. Vi er en familie på fire.";
+  const teaserPanel = (page) =>
+    page.locator("section").filter({
+      has: page.getByRole("heading", { name: "Smakebit for alle som er med" }),
+    });
+  const teaserCards = (page) =>
+    page.locator("section").filter({
+      has: page.getByRole("heading", { name: "Hytter du kan be om å få se" }),
+    });
+
+  await check("smakebit er av som standard: andre ser ingenting, og eieren kan se den først", async () => {
+    await partner.goto(`${BASE}/krets`);
+    await partner.getByRole("heading", { name: "Hytter du kan låne" }).waitFor();
+    assert.equal(await teaserCards(partner).count(), 0);
+    await nothingAt(partner, `${BASE}${teaserPath}`, /Kragerø|Sjøbua|Per Eier/);
+
+    await per.goto(`${BASE}/mine-hytter/${sjobua}`);
+    const panel = teaserPanel(per);
+    await panel.getByText("Vil du at flere skal oppdage hytta?", { exact: false }).waitFor();
+    await panel.getByRole("button", { name: "Slå på smakebiten" }).waitFor();
+    await panel.getByRole("link", { name: "Se smakebiten slik andre ser den" }).click();
+    await per.getByRole("heading", { name: "Forhåndsvisning: slik ser andre smakebiten" }).waitFor();
+    await per.getByText("Smakebiten er av, så ingen andre ser denne siden nå.", { exact: false }).waitFor();
+    await per.getByRole("heading", { level: 1, name: "Kragerø" }).waitFor();
+    // Forhåndsvisningen har ikke noe skjema å sende.
+    assert.equal(await per.getByRole("button", { name: "Be om å få se hytta" }).count(), 0);
+    await per.getByRole("link", { name: "Tilbake til hytta" }).click();
+    await per.waitForURL(new RegExp(`/mine-hytter/${sjobua}`));
+  });
+
+  await check("eieren slår på smakebiten og ser hva den viser", async () => {
+    await per.goto(`${BASE}/mine-hytter/${sjobua}`);
+    await per.waitForLoadState("networkidle");
+    const panel = teaserPanel(per);
+    await panel.getByRole("button", { name: "Slå på smakebiten" }).click();
+    await panel.getByRole("status").getByText("Smakebiten er på. Alle som er med, kan se den og spørre deg.").waitFor();
+    await panel.getByRole("button", { name: "Slå av smakebiten" }).waitFor();
+    for (const line of ["Bildene", "Navnet ditt", "Hva hytta heter", "Pris og ledige datoer"]) {
+      await panel.getByText(line, { exact: true }).waitFor();
+    }
+    await per.getByText("Smakebiten er på.", { exact: false }).first().waitFor();
+    await shot(per, "25-smakebit-eier", panel);
+  });
+
+  await check("et medlem uten hytter å låne ser smakebiten i hyttekretsen, uten navn på hytta", async () => {
+    await partner.goto(`${BASE}/krets`);
+    const cards = teaserCards(partner);
+    await cards.waitFor();
+    const card = cards.getByRole("link", { name: /Kragerø/ });
+    await card.waitFor();
+    await card.getByText("Hytta til Per Eier.", { exact: false }).waitFor();
+    await card.getByText("Se smakebiten").waitFor();
+    assert.equal(HIDDEN.test(await cards.innerText()), false, "kortet røper ikke navn, pris eller datoer");
+    // Bildet i kortet hentes, selv om medlemmet ikke ser hytta.
+    const src = await card.locator("img").getAttribute("src");
+    assert.equal((await partner.request.get(`${BASE}${src}`)).status(), 200);
+    await shot(partner, "26-smakebit-hyttekrets", cards);
+    await card.click();
+    await partner.waitForURL(new RegExp(`${teaserPath}$`));
+  });
+
+  await check("smakebiten viser bildene, området, sengeplassene og eierens navn, og ikke mer", async () => {
+    const response = await partner.goto(`${BASE}${teaserPath}`);
+    await partner.getByRole("heading", { level: 1, name: "Kragerø" }).waitFor();
+    const main = partner.getByRole("main");
+    await main.getByText(/Hytta til Per Eier\. \d+ sengeplass/).waitFor();
+    await main.getByRole("heading", { name: "Dette er en smakebit" }).waitFor();
+    await main.getByText("Adressen får du når et opphold er betalt.").waitFor();
+    assert.equal(HIDDEN.test(await main.innerText()), false, "siden røper ikke navn, pris eller datoer");
+    assert.equal(/Sjøbua|Fjellvegen|Nøkkelboks/.test(await response.text()), false, "svaret fra serveren røper ingenting");
+    await main.getByLabel("Hilsen til Per").waitFor();
+    await shot(partner, "26b-smakebit");
+    // Per har profilbilde, men smakebiten viser bare navnet.
+    assert.equal(await main.locator('img[src^="/profilbilder/"]').count(), 0);
+    assert.ok((await main.locator('img[src^="/bilder/"]').count()) >= 1);
+    // Smakebiten gir ikke innsyn i selve hytta.
+    await nothingAt(partner, `${BASE}/hytter/${sjobua}`, /Sjøbua|Kragerø/);
+  });
+
+  const beforeAsk = (await newMails()).length;
+  await check("medlemmet ber om å få se hytta med en hilsen, bare med tastatur", async () => {
+    await partner.goto(`${BASE}${teaserPath}`);
+    await partner.waitForLoadState("networkidle");
+    await tabTo(partner, /Hilsen til Per/);
+    await partner.keyboard.type(GREETING);
+    await tabTo(partner, /Be om å få se hytta/);
+    await partner.keyboard.press("Enter");
+    await partner.waitForURL(new RegExp(`${teaserPath}\\?sendt=1$`));
+    await partner.getByRole("status").getByText("Sendt til Per Eier.").waitFor();
+    await partner.getByRole("heading", { name: "Du har spurt Per" }).waitFor();
+    await partner.getByText(`Har du ikke hørt noe innen ${long(d(14)).replace(/^\S+ /, "")}, ble det ikke noe denne gangen.`).waitFor();
+    assert.equal(await partner.getByRole("button", { name: "Be om å få se hytta" }).count(), 0);
+    await shot(partner, "27-smakebit-sendt");
+    await partner.goto(`${BASE}/krets`);
+    await teaserCards(partner).getByText("Du har spurt Per. Svaret kommer på e-post.").waitFor();
+  });
+
+  await check("eieren får e-post med hilsenen og ser spørsmålet under Forespørsler", async () => {
+    const mail = await mailTo("per@test.local", /Pia Partner vil se Sjøbua/, beforeAsk);
+    assert.ok(mail.text.includes(`«${GREETING}»`));
+    assert.match(mail.text, /\/foresporsler#vil-se/);
+    assert.match(mail.text, /Pia ble med i .+ i \S+ \d{4}/);
+    await per.goto(`${BASE}/mine-hytter/${sjobua}`);
+    await teaserPanel(per).getByText("Én person har sett smakebiten og ber om å få se hytta.").waitFor();
+    await teaserPanel(per).getByRole("link", { name: "Svar under Forespørsler" }).click();
+    await per.waitForURL(/\/foresporsler#vil-se$/);
+    const asking = per.locator("section").filter({
+      has: per.getByRole("heading", { name: "Vil se hytta di" }),
+    });
+    await asking.getByRole("heading", { name: "Pia Partner vil se Sjøbua" }).waitFor();
+    await asking.getByText(/Med i .+ siden \S+ \d{4}\./).waitFor();
+    await asking.getByText(GREETING).waitFor();
+    await asking.getByText(`Svar innen ${long(d(14)).replace(/^\S+ /, "")}.`, { exact: false }).waitFor();
+    await shot(per, "28-smakebit-eier-svarer", asking);
+  });
+
+  await check("ja viser medlemmet hytta: e-post, og hytta ligger blant dem medlemmet kan låne", async () => {
+    const before = (await newMails()).length;
+    await per.waitForLoadState("networkidle");
+    await per.getByRole("button", { name: "Vis Pia hytta" }).click();
+    await per.waitForURL(/\/foresporsler\?svar=vist$/);
+    await per.getByRole("status").getByText("Personen ser nå hytta og har fått beskjed på e-post.").waitFor();
+    assert.equal(await per.getByRole("heading", { name: "Vil se hytta di" }).count(), 0);
+    await mailTo("partner@test.local", /Per Eier viser deg Sjøbua/, before);
+    await partner.goto(`${BASE}/krets`);
+    await partner.getByRole("link", { name: /Sjøbua/ }).first().waitFor();
+    assert.equal(await teaserCards(partner).count(), 0);
+    // Smakebiten sender henne nå rett til hytta.
+    await partner.goto(`${BASE}${teaserPath}`);
+    await partner.waitForURL(new RegExp(`/hytter/${sjobua}$`));
+    await partner.getByRole("heading", { level: 1, name: "Sjøbua" }).waitFor();
+  });
+
+  await check("«Ikke nå» er stille: ingen e-post, og den som spurte, ser at det venter", async () => {
+    await anne.goto(`${BASE}${teaserPath}`);
+    await anne.getByLabel("Hilsen til Per").fill("Hei Per! Anne her, jeg vil gjerne se hytta di.");
+    await anne.waitForLoadState("networkidle");
+    await anne.getByRole("button", { name: "Be om å få se hytta" }).click();
+    await anne.getByRole("status").getByText("Sendt til Per Eier.").waitFor();
+    await mailTo("per@test.local", /Anne Admin vil se Sjøbua/, beforeAsk);
+
+    const before = (await newMails()).length;
+    await per.goto(`${BASE}/foresporsler`);
+    await per.getByRole("heading", { name: "Anne Admin vil se Sjøbua" }).waitFor();
+    await per.waitForLoadState("networkidle");
+    await per.getByRole("button", { name: "Ikke nå til Anne Admin" }).click();
+    await per.waitForURL(/\/foresporsler\?svar=ikke-na$/);
+    await per.getByRole("status").getByText("Du valgte «Ikke nå». Personen får ingen beskjed.").waitFor();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.equal((await newMails()).length, before, "ingen e-post etter «Ikke nå»");
+
+    await anne.goto(`${BASE}/krets`);
+    await teaserCards(anne).getByText("Du har spurt Per. Svaret kommer på e-post.").waitFor();
+    await anne.goto(`${BASE}${teaserPath}`);
+    await anne.getByRole("heading", { name: "Du har spurt Per" }).waitFor();
+    assert.equal(await anne.getByRole("button", { name: "Be om å få se hytta" }).count(), 0);
+  });
+
+  await check("slår eieren av smakebiten, forsvinner den for dem som ikke ser hytta", async () => {
+    await per.goto(`${BASE}/mine-hytter/${sjobua}`);
+    await per.waitForLoadState("networkidle");
+    const panel = teaserPanel(per);
+    await panel.getByRole("button", { name: "Slå av smakebiten" }).click();
+    await panel.getByRole("status").getByText("Smakebiten er av. Bare du og de du har valgt, ser hytta.").waitFor();
+    await anne.goto(`${BASE}/krets`);
+    await anne.getByRole("heading", { name: "Hytter du kan låne" }).waitFor();
+    assert.equal(await teaserCards(anne).count(), 0);
+    // Pia fikk ja, og ser hytta som før.
+    await partner.goto(`${BASE}/hytter/${sjobua}`);
+    await partner.getByRole("heading", { level: 1, name: "Sjøbua" }).waitFor();
+    const mails = (await newMails()).slice(beforeAsk);
+    assert.deepEqual(mails.filter((mail) => !mail.to.endsWith("@test.local")), []);
   });
 
   console.log(`\n${passed} sjekker bestått i nettleser (390 × 844).`);

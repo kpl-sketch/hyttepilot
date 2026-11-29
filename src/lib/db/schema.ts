@@ -198,6 +198,13 @@ export const cabin = pgTable(
     remindWhenIdle: boolean("remind_when_idle").notNull().default(true),
     /** Når siste påminnelse om ledig hytte ble sendt. Høyst én i måneden. */
     idleReminderSentAt: timestamp("idle_reminder_sent_at", { withTimezone: true }),
+    /**
+     * Smakebit: eieren lar alle som er med, se bildene, området, antall
+     * sengeplasser og eierens navn, og be om å få se mer. Av som standard.
+     * Gir ikke innsyn i hytta: det følger fortsatt bare av `cabin_access`.
+     * Reglene ligger i services/teasers.ts.
+     */
+    teaserEnabled: boolean("teaser_enabled").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -418,6 +425,40 @@ export const invitationRequest = pgTable(
 );
 
 /**
+ * Et medlem har sett smakebiten av en hytte og ber eieren om å få se mer
+ * (services/teasers.ts). Raden gir ikke innsyn. Bare eieren kan svare ja, og
+ * da lages raden i `cabin_access`.
+ *
+ * Høyst én rad per medlem og hytte: et medlem spør én gang. `declinedAt`
+ * settes når eieren velger «Ikke nå», eller slår av smakebiten mens
+ * spørsmålet venter. Medlemmet får ikke vite det: fram til fristen er ute,
+ * ser et nei ut som et spørsmål som venter.
+ */
+export const teaserRequest = pgTable(
+  "teaser_request",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cabinId: uuid("cabin_id")
+      .notNull()
+      .references(() => cabin.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Hilsenen til eieren: hvem medlemmet er, og hvordan de kjenner hverandre. */
+    message: text("message").notNull(),
+    createdAt: createdAt(),
+    /** Satt når eieren har vist medlemmet hytta. */
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    /** Satt når eieren har valgt «Ikke nå», eller slått av smakebiten. */
+    declinedAt: timestamp("declined_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("teaser_request_once_idx").on(t.cabinId, t.userId),
+    index("teaser_request_user_idx").on(t.userId, t.createdAt),
+  ],
+);
+
+/**
  * Noen uten invitasjon har bedt om en i skjemaet på /be-om-invitasjon.
  * Raden gir ingen adgang. Bare en administrator kan gjøre den om til en
  * invitasjon (services/join-requests.ts).
@@ -482,3 +523,4 @@ export type Availability = typeof availability.$inferSelect;
 export type Invitation = typeof invitation.$inferSelect;
 export type Profile = typeof profile.$inferSelect;
 export type JoinRequest = typeof joinRequest.$inferSelect;
+export type TeaserRequest = typeof teaserRequest.$inferSelect;

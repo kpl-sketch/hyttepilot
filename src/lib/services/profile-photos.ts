@@ -4,6 +4,7 @@ import { db } from "../db";
 import { invitation, profilePhoto } from "../db/schema";
 import { type Actor, normalizeEmail, UserError } from "../errors";
 import { MAX_UPLOAD_BYTES } from "../photo-limits";
+import { TEASER_ANSWER_DAYS } from "../teaser-limits";
 import { processProfilePhoto } from "../photo-processing";
 import { isInvitationToken } from "./invitations";
 
@@ -16,8 +17,12 @@ import { isInvitationToken } from "./invitations";
  *  - Bildet vises der navnet vises fra før, og ikke bredere: til brukeren
  *    selv, til dem brukeren viser en hytte til, til dem som viser brukeren
  *    sin, mellom eier og låner i en forespørsel, til den brukeren har
- *    invitert, og til eieren som skal godkjenne brukeren. Administratorene
+ *    invitert, til eieren som skal godkjenne brukeren, og til eieren
+ *    brukeren har bedt om å få se hytta til (smakebit), så lenge spørsmålet
+ *    venter på svar. Administratorene
  *    ser alle, slik de ser alle navn i medlemslisten.
+ *  - En smakebit viser eierens navn til alle som er med, men aldri bildet
+ *    (services/teasers.ts).
  *  - Lenken til en invitasjon viser bildet av den som inviterer, også uten
  *    innlogging, så lenge invitasjonen gjelder. Det er samme unntak som for
  *    bildene av hytta, se getInvitationPreview.
@@ -111,6 +116,13 @@ export async function mayViewProfilePhoto(viewer: Actor, userId: string): Promis
         join "cabin" c on c."id" = i."cabin_id"
         where r."user_id" = ${userId} and c."owner_id" = ${viewer.id}
           and r."declined_at" is null
+      )
+      or exists (
+        select 1 from "teaser_request" t
+        join "cabin" c on c."id" = t."cabin_id"
+        where t."user_id" = ${userId} and c."owner_id" = ${viewer.id}
+          and t."approved_at" is null and t."declined_at" is null
+          and t."created_at" > now() - make_interval(days => ${TEASER_ANSWER_DAYS + 1})
       )
     ) as ok`);
   return result.rows[0]?.ok === true;

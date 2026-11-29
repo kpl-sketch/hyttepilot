@@ -141,6 +141,17 @@ import {
   requestInvitation,
 } from "../src/lib/services/join-requests";
 import {
+  answerNotNow,
+  askToSee,
+  getTeaser,
+  getTeaserMetrics,
+  listTeaserRequests,
+  listTeasers,
+  setTeaser,
+  showCabinToAsker,
+} from "../src/lib/services/teasers";
+import { MAX_OPEN_TEASER_REQUESTS, TEASER_ANSWER_DAYS } from "../src/lib/teaser-limits";
+import {
   addCabinPhotos,
   getPhotoForViewer,
   listCabinPhotos,
@@ -482,7 +493,7 @@ async function suggestionCount(cabinId: string): Promise<number> {
 
 async function main() {
   await db.execute(
-    sql`truncate "booking", "availability", "cabin_photo", "cabin_access", "invitation", "cabin", "profile_photo", "profile", "login_throttle", "verification", "session", "account", "user", "job_state", "join_request" cascade`,
+    sql`truncate "booking", "availability", "cabin_photo", "cabin_access", "invitation", "cabin", "profile_photo", "profile", "login_throttle", "verification", "session", "account", "user", "job_state", "join_request", "teaser_request" cascade`,
   );
 
   const today = todayInOslo();
@@ -3110,6 +3121,323 @@ async function main() {
       await refused(() => ask({ email: "sist@test.local" }), /Prøv igjen i morgen/);
       assert.equal(await rowsFor("sist@test.local"), 0);
       await db.execute(sql`delete from "join_request" where "name" = 'Fyll'`);
+    });
+  }
+
+  console.log("Smakebit");
+  {
+    await inviteAccount(admin, "sigrid@test.local");
+    const sigrid = await register("sigrid@test.local", "Sigrid Eier");
+    await inviteAccount(admin, "ingrid@test.local");
+    const ingrid = await register("ingrid@test.local", "Ingrid Ny");
+    await inviteAccount(admin, "henrik@test.local");
+    const henrik = await register("henrik@test.local", "Henrik Ny");
+    const sjohytta = await createCabin(sigrid, { ...cabinData("Sjøhytta"), area: "Hvaler" });
+    await addAvailability(sigrid, sjohytta, d(10), d(40));
+    const teaserOf = async (who: Actor, cabinId: string) =>
+      (await listTeasers(who)).find((t) => t.id === cabinId);
+    const requestFrom = async (owner: Actor, who: Actor, cabinId: string) =>
+      (await listTeaserRequests(owner)).find((r) => r.userId === who.id && r.cabinId === cabinId);
+    const age = (who: Actor, cabinId: string, days: number) =>
+      db.execute(
+        sql`update "teaser_request" set "created_at" = now() - make_interval(days => ${days}) where "user_id" = ${who.id} and "cabin_id" = ${cabinId}`,
+      );
+    const greeting = "Hei Sigrid! Vi møttes på Hvaler i sommer.";
+
+    await check("smakebit krever minst ett bilde, og bare eieren slår den på", async () => {
+      await refused(() => setTeaser(sigrid, sjohytta, true), /minst ett bilde/);
+      await addCabinPhotos(sigrid, sjohytta, [await photo("sjo.jpg", "#335577")]);
+      await refused(() => setTeaser(ingrid, sjohytta, true), /Fant ikke hytta/);
+      await refused(() => setTeaser(admin, sjohytta, true), /Fant ikke hytta/);
+    });
+    const [sjoPhoto] = await listCabinPhotos(sjohytta);
+
+    await check("smakebit er av som standard: andre ser verken hytta eller bildene", async () => {
+      assert.equal(await teaserOf(ingrid, sjohytta), undefined);
+      assert.equal(await getTeaser(ingrid, sjohytta), null);
+      assert.equal(await getPhotoForViewer(ingrid, sjoPhoto.id, "thumb"), null);
+      await refused(() => askToSee(ingrid, sjohytta, greeting), /Fant ikke hytta/);
+    });
+    await check("eieren ser smakebiten slik andre ser den, også når den er av", async () => {
+      const own = await getTeaser(sigrid, sjohytta);
+      assert.equal(own?.view, "owner");
+      assert.equal(own?.view === "owner" && own.enabled, false);
+    });
+
+    await setTeaser(sigrid, sjohytta, true);
+    await check("smakebiten viser bildene, området, sengeplassene og eierens navn, og ikke mer", async () => {
+      const card = await teaserOf(ingrid, sjohytta);
+      assert.ok(card);
+      assert.deepEqual(Object.keys(card).sort(), [
+        "area",
+        "ask",
+        "beds",
+        "coverPhotoId",
+        "id",
+        "ownerName",
+      ]);
+      assert.equal(card.area, "Hvaler");
+      assert.equal(card.beds, 6);
+      assert.equal(card.ownerName, "Sigrid Eier");
+      assert.equal(card.coverPhotoId, sjoPhoto.id);
+      assert.deepEqual(card.ask, { state: "none" });
+
+      const view = await getTeaser(ingrid, sjohytta);
+      assert.ok(view && view.view === "member");
+      assert.deepEqual(view.photos, [sjoPhoto]);
+      assert.deepEqual(
+        view.areaPosition,
+        approximatePosition({ latitude: 61.2345, longitude: 10.4567 }),
+      );
+      const everything = JSON.stringify([card, view]);
+      for (const hidden of [
+        "Sjøhytta",
+        "Tømmerhytte",
+        "Ingen fest",
+        "Fjellvegen",
+        "Nøkkelboks",
+        "91234567",
+        "61.2345",
+        "10.4567",
+        "sigrid@test.local",
+      ]) {
+        assert.equal(everything.includes(hidden), false, `smakebiten skal ikke vise «${hidden}»`);
+      }
+      assert.ok(await getPhotoForViewer(ingrid, sjoPhoto.id, "thumb"));
+      assert.ok(await getPhotoForViewer(ingrid, sjoPhoto.id, "full"));
+    });
+    await check("smakebiten gir ikke innsyn: hytta kan verken åpnes eller lånes", async () => {
+      assert.equal(await getVisibleCabin(ingrid, sjohytta), null);
+      assert.equal((await listSharedCabins(ingrid)).some((c) => c.cabin.id === sjohytta), false);
+      await refused(
+        () => createBooking(ingrid, sjohytta, { startDate: d(12), endDate: d(14), guests: "2", message: "" }),
+        /Fant ikke hytta/,
+      );
+    });
+    await check("eieren og den som alt ser hytta, får ikke smakebiten i listen", async () => {
+      assert.equal(await teaserOf(sigrid, sjohytta), undefined);
+      await inviteToCabin(sigrid, sjohytta, "tor@test.local");
+      const tor = await register("tor@test.local", "Tor Venn");
+      assert.equal(await teaserOf(tor, sjohytta), undefined);
+      assert.deepEqual(await getTeaser(tor, sjohytta), { view: "has-access", cabinId: sjohytta });
+      await refused(() => askToSee(tor, sjohytta, greeting), /ser allerede/);
+      await refused(() => askToSee(sigrid, sjohytta, greeting), /Fant ikke hytta/);
+    });
+    await check("hilsenen er påkrevd og kan være på høyst 500 tegn", async () => {
+      const tried = await sentDuring(async () => {
+        await refused(() => askToSee(ingrid, sjohytta, "  hei  "), /Skriv en hilsen til Sigrid/);
+        await refused(() => askToSee(ingrid, sjohytta, undefined), /Skriv en hilsen til Sigrid/);
+        await refused(() => askToSee(ingrid, sjohytta, "x".repeat(501)), /høyst 500 tegn/);
+      });
+      assert.equal(tried.mails.length, 0);
+      assert.deepEqual((await teaserOf(ingrid, sjohytta))?.ask, { state: "none" });
+    });
+
+    const asked = await sentDuring(() =>
+      askToSee(ingrid, sjohytta, `${greeting}\r\nSe https://eksempel.test/meg\u0007`),
+    );
+    await check("å spørre gir eieren én e-post med hilsenen, uten lenker, og en frist", async () => {
+      assert.equal(asked.result.ownerName, "Sigrid Eier");
+      assert.equal(asked.result.deadline, d(TEASER_ANSWER_DAYS));
+      assert.equal(asked.mails.length, 1);
+      const [mail] = asked.mails;
+      assert.equal(mail.to, "sigrid@test.local");
+      assert.equal(mail.subject, "Ingrid Ny vil se Sjøhytta");
+      assert.match(mail.text, /«Hei Sigrid! Vi møttes på Hvaler i sommer\.\nSe \[lenke\]»/);
+      assert.equal(mail.text.includes("eksempel.test"), false);
+      assert.match(mail.text, /Ingrid ble med i .+ i \w+ \d{4}, invitert av Anne Admin\./);
+      assert.match(mail.text, /\/foresporsler#vil-se/);
+      assert.ok(mail.text.includes(`Svar innen ${formatDate(d(TEASER_ANSWER_DAYS))}`));
+      assert.match(mail.text, /«Ikke nå», får Ingrid ingen beskjed/);
+    });
+    await check("spørsmålet gir ikke innsyn, og medlemmet ser at det venter", async () => {
+      assert.equal(await getVisibleCabin(ingrid, sjohytta), null);
+      assert.equal(await accessCount(sjohytta, ingrid.id), 0);
+      const ask = (await teaserOf(ingrid, sjohytta))?.ask;
+      assert.equal(ask?.state, "waiting");
+      assert.equal(ask?.state === "waiting" && ask.deadline, d(TEASER_ANSWER_DAYS));
+    });
+    await check("et medlem spør bare én gang per hytte", async () => {
+      const again = await sentDuring(() =>
+        refused(() => askToSee(ingrid, sjohytta, "En gang til, takk."), /allerede spurt/),
+      );
+      assert.equal(again.mails.length, 0);
+    });
+    await check("eieren ser spørsmålet med hilsen og bakgrunn. Ingen andre ser det", async () => {
+      const list = await listTeaserRequests(sigrid);
+      assert.equal(list.length, 1);
+      const [request] = list;
+      assert.equal(request.name, "Ingrid Ny");
+      assert.equal(request.cabinName, "Sjøhytta");
+      // Hilsenen lagres slik den ble skrevet, uten styretegn. Bare e-posten bytter ut lenker.
+      assert.equal(request.message, `${greeting}\nSe https://eksempel.test/meg`);
+      assert.equal(request.invitedBy, "Anne Admin");
+      assert.match(request.memberSince, /^\p{L}+ \d{4}$/u);
+      assert.equal(request.deadline, d(TEASER_ANSWER_DAYS));
+      assert.deepEqual(await listTeaserRequests(admin), []);
+      assert.deepEqual(await listTeaserRequests(henrik), []);
+      assert.deepEqual(await listTeaserRequests(ingrid), []);
+    });
+    await check("eieren ser bildet av den som spør. Den som spør, ser ikke eierens bilde", async () => {
+      await uploadProfilePhoto(ingrid, await photo("ingrid.jpg", "#aa3322"));
+      await uploadProfilePhoto(sigrid, await photo("sigrid.jpg", "#2233aa"));
+      assert.ok(await getProfilePhotoForViewer(sigrid, ingrid.id, "thumb"));
+      assert.equal(await getProfilePhotoForViewer(henrik, ingrid.id, "thumb"), null);
+      assert.equal(await getProfilePhotoForViewer(ingrid, sigrid.id, "thumb"), null);
+      assert.equal(await getProfilePhotoForViewer(henrik, sigrid.id, "thumb"), null);
+    });
+    const ingridRequest = (await requestFrom(sigrid, ingrid, sjohytta))?.id ?? "";
+    await check("bare eieren kan svare", async () => {
+      for (const other of [henrik, admin, ingrid]) {
+        await refused(() => showCabinToAsker(other, ingridRequest), /Fant ikke spørsmålet/);
+        await refused(() => answerNotNow(other, ingridRequest), /Fant ikke spørsmålet/);
+      }
+      await refused(() => showCabinToAsker(sigrid, "ikke-en-id"), /Fant ikke spørsmålet/);
+      assert.equal(await accessCount(sjohytta, ingrid.id), 0);
+    });
+
+    await askToSee(henrik, sjohytta, "Hei! Jeg er naboen til Anne Admin.");
+    const henrikRequest = (await requestFrom(sigrid, henrik, sjohytta))?.id ?? "";
+    await check("«Ikke nå» er stille: ingen e-post, og medlemmet ser fortsatt at det venter", async () => {
+      await uploadProfilePhoto(henrik, await photo("henrik.jpg", "#22aa33"));
+      assert.ok(await getProfilePhotoForViewer(sigrid, henrik.id, "thumb"));
+      const quiet = await sentDuring(() => answerNotNow(sigrid, henrikRequest));
+      assert.equal(quiet.mails.length, 0);
+      assert.equal((await teaserOf(henrik, sjohytta))?.ask.state, "waiting");
+      const view = await getTeaser(henrik, sjohytta);
+      assert.equal(view?.view === "member" && view.ask.state, "waiting");
+      assert.equal(await getVisibleCabin(henrik, sjohytta), null);
+      assert.equal(await requestFrom(sigrid, henrik, sjohytta), undefined);
+      await refused(() => showCabinToAsker(sigrid, henrikRequest), /Fant ikke spørsmålet/);
+      // Etter et nei ser eieren ikke lenger bildet av den som spurte.
+      assert.equal(await getProfilePhotoForViewer(sigrid, henrik.id, "thumb"), null);
+    });
+
+    await check("ja gir innsyn og e-post, og hytta ligger blant hyttene medlemmet kan låne", async () => {
+      const yes = await sentDuring(() => showCabinToAsker(sigrid, ingridRequest));
+      assert.equal(yes.result.name, "Ingrid Ny");
+      assert.equal(yes.mails.length, 1);
+      assert.equal(yes.mails[0].to, "ingrid@test.local");
+      assert.equal(yes.mails[0].subject, "Sigrid Eier viser deg Sjøhytta");
+      assert.match(yes.mails[0].text, new RegExp(`/hytter/${sjohytta}`));
+      assert.equal((await getVisibleCabin(ingrid, sjohytta))?.access, "shared");
+      assert.equal(await accessCount(sjohytta, ingrid.id), 1);
+      assert.equal((await listSharedCabins(ingrid)).some((c) => c.cabin.id === sjohytta), true);
+      assert.equal(await teaserOf(ingrid, sjohytta), undefined);
+      assert.deepEqual(await getTeaser(ingrid, sjohytta), { view: "has-access", cabinId: sjohytta });
+      assert.deepEqual(await listTeaserRequests(sigrid), []);
+      await refused(() => showCabinToAsker(sigrid, ingridRequest), /Fant ikke spørsmålet/);
+      // Nå kan medlemmet spørre om å låne, og eieren svarer på oppholdet som før.
+      await createBooking(ingrid, sjohytta, {
+        startDate: d(12),
+        endDate: d(14),
+        guests: "2",
+        message: "",
+      });
+      assert.equal((await listIncoming(sigrid)).some((b) => b.booking.borrowerId === ingrid.id), true);
+    });
+
+    // Flere hytter med smakebit, for taket og fristen.
+    const more: string[] = [];
+    for (const name of ["Fjellbu", "Skogly", "Utsikten"]) {
+      const id = await createCabin(sigrid, { ...cabinData(name), area: name });
+      await addCabinPhotos(sigrid, id, [await photo(`${name}.jpg`, "#557733")]);
+      await setTeaser(sigrid, id, true);
+      more.push(id);
+    }
+    const [fjellbu, skogly, utsikten] = more;
+    await check("høyst tre spørsmål ute samtidig, og et stille nei teller med", async () => {
+      assert.equal(MAX_OPEN_TEASER_REQUESTS, 3);
+      // Henrik har ett stille nei fra før. To til gir tre.
+      await askToSee(henrik, fjellbu, "Hei! Fjellbu ser veldig fin ut.");
+      await askToSee(henrik, skogly, "Hei! Skogly ser veldig fin ut.");
+      const view = await getTeaser(henrik, utsikten);
+      assert.equal(view?.view === "member" && view.openRequests, 3);
+      const full = await sentDuring(() =>
+        refused(() => askToSee(henrik, utsikten, "Hei! Og Utsikten?"), /3 spørsmål ute/),
+      );
+      assert.equal(full.mails.length, 0);
+      assert.deepEqual((await teaserOf(henrik, utsikten))?.ask, { state: "none" });
+    });
+    await check("spørsmålet venter til og med fristdagen, og er ute dagen etter", async () => {
+      await age(henrik, fjellbu, TEASER_ANSWER_DAYS);
+      assert.equal((await teaserOf(henrik, fjellbu))?.ask.state, "waiting");
+      assert.ok(await requestFrom(sigrid, henrik, fjellbu));
+      await age(henrik, fjellbu, TEASER_ANSWER_DAYS + 1);
+      assert.equal((await teaserOf(henrik, fjellbu))?.ask.state, "closed");
+      assert.equal(await requestFrom(sigrid, henrik, fjellbu), undefined);
+      const late = await sentDuring(async () => {
+        const [row] = (
+          await db.execute<{ id: string }>(
+            sql`select "id" from "teaser_request" where "user_id" = ${henrik.id} and "cabin_id" = ${fjellbu}`,
+          )
+        ).rows;
+        await refused(() => showCabinToAsker(sigrid, row.id), /fristen kan være ute/);
+      });
+      assert.equal(late.mails.length, 0);
+      assert.equal(await accessCount(fjellbu, henrik.id), 0);
+      await refused(() => askToSee(henrik, fjellbu, "Prøver en gang til."), /allerede spurt/);
+    });
+    await check("når fristen er ute, er det plass til et nytt spørsmål", async () => {
+      // Fjellbu er ute. Det stille neiet til Sjøhytta og spørsmålet til Skogly står igjen.
+      await askToSee(henrik, utsikten, "Hei! Og Utsikten?");
+      const view = await getTeaser(henrik, utsikten);
+      assert.equal(view?.view === "member" && view.openRequests, 3);
+      assert.equal(view?.view === "member" && view.ask.state, "waiting");
+    });
+    await check("slås smakebiten av, forsvinner den, og spørsmål som venter, faller bort stille", async () => {
+      const [skoglyPhoto] = await listCabinPhotos(skogly);
+      assert.ok(await getPhotoForViewer(henrik, skoglyPhoto.id, "thumb"));
+      const off = await sentDuring(() => setTeaser(sigrid, skogly, false));
+      assert.equal(off.mails.length, 0);
+      assert.equal(await teaserOf(henrik, skogly), undefined);
+      assert.equal(await getTeaser(henrik, skogly), null);
+      assert.equal(await getPhotoForViewer(henrik, skoglyPhoto.id, "thumb"), null);
+      assert.equal(await requestFrom(sigrid, henrik, skogly), undefined);
+      // Slås den på igjen, er spørsmålet fortsatt besvart med et stille nei.
+      await setTeaser(sigrid, skogly, true);
+      assert.equal((await teaserOf(henrik, skogly))?.ask.state, "waiting");
+      assert.equal(await requestFrom(sigrid, henrik, skogly), undefined);
+      await refused(() => askToSee(henrik, skogly, "Hei igjen, Sigrid!"), /allerede spurt/);
+    });
+    await check("den som alt ser hytta, ser den som før når smakebiten slås av", async () => {
+      await setTeaser(sigrid, sjohytta, false);
+      assert.equal((await getVisibleCabin(ingrid, sjohytta))?.access, "shared");
+      assert.ok(await getPhotoForViewer(ingrid, sjoPhoto.id, "thumb"));
+      assert.equal(await accessCount(sjohytta, ingrid.id), 1);
+      assert.equal((await listIncoming(sigrid)).some((b) => b.booking.borrowerId === ingrid.id), true);
+    });
+    await check("eieren ser bildet av den som spør bare mens spørsmålet venter", async () => {
+      await inviteAccount(admin, "mona.smak@test.local");
+      const mona = await register("mona.smak@test.local", "Mona Smak");
+      await uploadProfilePhoto(mona, await photo("mona.jpg", "#775533"));
+      assert.equal(await getProfilePhotoForViewer(sigrid, mona.id, "thumb"), null);
+      await askToSee(mona, utsikten, "Hei Sigrid! Mona her, fra nabolaget.");
+      assert.ok(await getProfilePhotoForViewer(sigrid, mona.id, "thumb"));
+      await age(mona, utsikten, TEASER_ANSWER_DAYS + 2);
+      assert.equal(await getProfilePhotoForViewer(sigrid, mona.id, "thumb"), null);
+    });
+    await check("slutter eieren å vise hytta til en som fikk ja, kan medlemmet ikke spørre igjen", async () => {
+      await setTeaser(sigrid, sjohytta, true);
+      await revokeAccess(sigrid, sjohytta, ingrid.id);
+      assert.equal(await getVisibleCabin(ingrid, sjohytta), null);
+      assert.equal((await teaserOf(ingrid, sjohytta))?.ask.state, "removed");
+      const view = await getTeaser(ingrid, sjohytta);
+      assert.equal(view?.view === "member" && view.ask.state, "removed");
+      await refused(() => askToSee(ingrid, sjohytta, "Hei igjen, Sigrid!"), /allerede spurt/);
+      assert.equal(await requestFrom(sigrid, ingrid, sjohytta), undefined);
+      // Oppholdet hun alt har spurt om, står som før.
+      assert.equal((await listIncoming(sigrid)).some((b) => b.booking.borrowerId === ingrid.id), true);
+      await setTeaser(sigrid, sjohytta, false);
+    });
+    await check("tallene for smakebit er bare antall, og bare for administratorer", async () => {
+      await refused(() => getTeaserMetrics(sigrid), /administratorer/);
+      assert.deepEqual(await getTeaserMetrics(admin), {
+        cabinsOn: 3,
+        asked: 6,
+        shown: 1,
+        askedToBorrow: 1,
+      });
     });
   }
 
