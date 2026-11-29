@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Field, PageTitle, Panel, Textarea } from "@/components/ui";
 import { UserError } from "@/lib/errors";
@@ -17,6 +18,9 @@ export default async function ThreadPage({ params }: PageProps<"/admin/innboks/[
   if (!viewer.isAdmin) notFound();
   const { id } = await params;
 
+  // Innboksen leses bare når siden vises for brukeren. Se «Innboksen og
+  // connection()» i AGENTS.md.
+  await connection();
   let thread: Awaited<ReturnType<typeof getThread>>;
   try {
     thread = await getThread(viewer, id);

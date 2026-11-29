@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { ButtonLink, PageTitle } from "@/components/ui";
 import { UserError } from "@/lib/errors";
 import {
@@ -39,6 +40,9 @@ export default async function InboxPage({ searchParams }: PageProps<"/admin/innb
   let threads: ThreadListItem[] = [];
   let problem: string | null = setup.ok ? null : setup.reason;
   if (setup.ok) {
+    // Innboksen leses bare når siden vises for brukeren. Se «Innboksen og
+    // connection()» i AGENTS.md.
+    await connection();
     try {
       ({ threads } = await listThreads(viewer, folder));
     } catch (error) {
