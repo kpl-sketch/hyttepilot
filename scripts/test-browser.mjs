@@ -1622,15 +1622,17 @@ async function main() {
     const panel = ola.locator("section").filter({ has: ola.getByRole("heading", { name: "Navn", exact: true }) });
     const field = panel.getByLabel("Navn");
     const before = await field.inputValue();
-    // Lenken ved navnet øverst fører ned til feltet.
+    // Lenken ved navnet øverst fører ned til feltet. Menyen øverst står fast,
+    // så overskriften skal havne under den, ikke bak den.
     await ola.getByRole("link", { name: "Rett navnet" }).click();
     await eventually(
       async () =>
         await panel.getByRole("heading", { name: "Navn", exact: true }).evaluate((heading) => {
+          const menu = document.querySelector("header").getBoundingClientRect().bottom;
           const { top, bottom } = heading.getBoundingClientRect();
-          return top >= 0 && bottom <= window.innerHeight;
+          return top >= menu && bottom <= window.innerHeight;
         }),
-      "lenken «Rett navnet» førte ikke til feltet",
+      "lenken «Rett navnet» førte ikke til feltet, eller overskriften havnet bak menyen",
     );
     // Ett tegn er ikke et navn.
     await field.fill("O");

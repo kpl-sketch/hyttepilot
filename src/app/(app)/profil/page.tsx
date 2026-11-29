@@ -134,7 +134,8 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profil">
       </section>
 
       <Panel className="mt-10 max-w-3xl">
-        <h2 id="navn" className="scroll-mt-6 text-xl font-bold">
+        {/* Menyen øverst står fast og er høy på mobil. Margen holder overskriften under den. */}
+        <h2 id="navn" className="scroll-mt-52 text-xl font-bold">
           Navn
         </h2>
         <p className="mt-2 max-w-[60ch]">
