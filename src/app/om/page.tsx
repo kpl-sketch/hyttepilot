@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { PublicShell } from "@/components/public-shell";
 import { PageTitle } from "@/components/ui";
 import { APP_NAME, CONTACT_EMAIL, WHAT_IT_IS } from "@/lib/brand";
+import { OPEN_TO_SEARCH } from "@/lib/search";
 
-export const metadata: Metadata = { title: `Om ${APP_NAME}` };
+export const metadata: Metadata = { title: `Om ${APP_NAME}`, robots: OPEN_TO_SEARCH };
 
 /*
  * Hvem som står bak tjenesten. Faktaene om Martin bygger på intervjuer i

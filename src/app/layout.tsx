@@ -8,7 +8,9 @@ import { APP_NAME, TAGLINE } from "@/lib/brand";
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s | ${APP_NAME}` },
   description: `${TAGLINE}. Bare for inviterte.`,
-  // Piloten er lukket og skal ikke dukke opp i søk.
+  // Tjenesten er lukket, og en side er ute av søk til den selv åpner seg med
+  // OPEN_TO_SEARCH. Bare sidene som forklarer tjenesten for den som ikke er med
+  // ennå, gjør det. Listen og regelen står i src/lib/search.ts.
   robots: { index: false, follow: false },
 };
 

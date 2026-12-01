@@ -442,6 +442,76 @@ async function main() {
     await shot(anne, "01-forside");
   });
 
+  console.log("Synlig i søk");
+  // De samme sidene som SEARCHABLE_PATHS i src/lib/search.ts.
+  const openToSearch = ["/", "/slik-virker-det", "/be-om-invitasjon", "/hytteloftet", "/om", "/personvern"];
+  /** Merket som sier til søkemotorer om siden kan vises i søk, slik en robot leser det. */
+  const robotsMeta = async (path) => {
+    const response = await fetch(`${BASE}${path}`, { redirect: "manual" });
+    assert.equal(response.status, 200, `${path} skal åpnes uten innlogging`);
+    return (await response.text()).match(/<meta name="robots" content="([^"]*)"/)?.[1];
+  };
+  await check("robots.txt og nettstedskartet kan hentes uten innlogging", async () => {
+    const robots = await fetch(`${BASE}/robots.txt`, { redirect: "manual" });
+    assert.equal(robots.status, 200, "/robots.txt skal ikke sende roboten til innloggingen");
+    const rules = await robots.text();
+    assert.match(rules, /^User-Agent: \*$/m);
+    assert.match(rules, /^Allow: \/$/m);
+    assert.match(rules, /^Sitemap: \S+\/sitemap\.xml$/m);
+    const map = await fetch(`${BASE}/sitemap.xml`, { redirect: "manual" });
+    assert.equal(map.status, 200, "/sitemap.xml skal ikke sende roboten til innloggingen");
+    const listed = [...(await map.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      (match) => new URL(match[1]).pathname,
+    );
+    assert.deepEqual(listed.sort(), [...openToSearch].sort(), "nettstedskartet skal bare ha de åpne sidene");
+  });
+  await check("bare sidene som forklarer tjenesten, kan vises i søk", async () => {
+    for (const path of openToSearch) {
+      assert.equal(await robotsMeta(path), "index, follow", `${path} skal kunne vises i søk`);
+    }
+    // Innloggingen, målgruppesidene og invitasjonslenker skal aldri dukke opp i søk.
+    for (const path of ["/logg-inn", "/v", "/v1", "/invitasjon/finnes-ikke"]) {
+      assert.equal(await robotsMeta(path), "noindex, nofollow", `${path} skal ikke vises i søk`);
+    }
+  });
+  await check("roboter får vite hva tjenesten er, og ikke mer enn det som står i tekst", async () => {
+    const html = await (await fetch(`${BASE}/`)).text();
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)];
+    assert.equal(blocks.length, 1, "forsiden skal ha opplysningene til roboter én gang");
+    const facts = JSON.parse(blocks[0][1]);
+    assert.equal(facts["@type"], "WebApplication");
+    assert.match(facts.description, /ser du når hyttene til folk du kjenner er ledige/);
+    assert.match(facts.description, /Bare for inviterte\./);
+    // Hvem som har laget tjenesten, står også i bunnteksten.
+    await anne.goto(`${BASE}/`);
+    const footer = await anne.getByRole("contentinfo").innerText();
+    assert.match(footer, /er en nettjeneste laget av Martin Koren og Karl Philip Lund\./);
+    assert.equal(facts.creator.length, 2);
+    for (const maker of facts.creator) assert.ok(footer.includes(maker.name), `${maker.name} skal stå i bunnteksten`);
+    const linkedIn = anne.getByRole("contentinfo").getByRole("link", { name: /på LinkedIn$/ });
+    assert.deepEqual(facts.sameAs, [await linkedIn.getAttribute("href")]);
+    // Prisen på selve tjenesten står også under «Hva koster det?».
+    assert.equal(facts.offers.price, "0");
+    await anne.goto(`${BASE}/slik-virker-det`);
+    // Svaret ligger bak spørsmålet til man åpner det, så teksten leses uten å være synlig.
+    assert.match(
+      await anne.getByRole("main").textContent(),
+      /Selve tjenesten koster ingenting i piloten\./,
+    );
+    // Ingen løfter, og ingenting om hytter eller medlemmer.
+    assert.equal(
+      /selvkost|forespørsel|Hytteløftet|\d+ (hytter|medlemmer)/.test(JSON.stringify(facts)),
+      false,
+      "opplysningene til roboter skal følge forsidens regler",
+    );
+    // Opplysningene står bare på forsiden.
+    for (const path of ["/om", "/logg-inn", "/v1"]) {
+      const other = await (await fetch(`${BASE}${path}`)).text();
+      assert.equal(other.includes("application/ld+json"), false, `${path} skal ikke ha dem`);
+    }
+    await anne.goto(`${BASE}/`);
+  });
+
   console.log("Be om invitasjon");
   const nina = await phone();
   const askedAt = (await newMails()).length;

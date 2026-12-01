@@ -9,6 +9,9 @@ const PUBLIC_PATHS = [
   "/personvern",
   "/om",
   "/slik-virker-det",
+  // Leses av søkemotorer og andre roboter. Uten disse to får de innloggingssiden.
+  "/robots.txt",
+  "/sitemap.xml",
 ];
 
 /** Sidene som forklarer tjenesten for hver sin målgruppe: /v1 til /v10, og oversikten på /v. */

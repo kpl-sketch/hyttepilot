@@ -5,8 +5,9 @@ import { PageTitle, Panel } from "@/components/ui";
 import { APP_NAME } from "@/lib/brand";
 import { ANSWER_WITHIN_DAYS } from "@/lib/join-request-limits";
 import { RequestForm } from "./request-form";
+import { OPEN_TO_SEARCH } from "@/lib/search";
 
-export const metadata: Metadata = { title: "Be om invitasjon" };
+export const metadata: Metadata = { title: "Be om invitasjon", robots: OPEN_TO_SEARCH };
 
 /**
  * For den som ikke kjenner noen i tjenesten ennå. Tjenesten er fortsatt bare

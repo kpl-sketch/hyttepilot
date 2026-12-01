@@ -4,8 +4,9 @@ import { PageTitle } from "@/components/ui";
 import { APP_NAME, CONTACT_EMAIL } from "@/lib/brand";
 import { canSuggestDescription } from "@/lib/description-assist";
 import { canFetchFromLinkedIn } from "@/lib/linkedin";
+import { OPEN_TO_SEARCH } from "@/lib/search";
 
-export const metadata: Metadata = { title: "Personvern" };
+export const metadata: Metadata = { title: "Personvern", robots: OPEN_TO_SEARCH };
 
 /*
  * UTKAST. Teksten beskriver hva tjenesten faktisk lagrer, men den er ikke
