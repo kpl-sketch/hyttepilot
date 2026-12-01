@@ -15,6 +15,19 @@ export const WHAT_IT_IS = "ser du når hyttene til folk du kjenner er ledige, og
 
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "";
 
+/**
+ * De som har laget tjenesten og står bak piloten. Navnene står åpent på «Om
+ * oss» fra før. Bunnteksten og opplysningene til søkemotorer henter dem her.
+ */
+export const MAKERS = ["Martin Koren", "Karl Philip Lund"] as const;
+
+/**
+ * Tjenestens side på LinkedIn. Adressen følger arbeidsnavnet: bytt den her,
+ * eller sett NEXT_PUBLIC_LINKEDIN_URL, når navnet byttes.
+ */
+export const LINKEDIN_URL =
+  process.env.NEXT_PUBLIC_LINKEDIN_URL || "https://www.linkedin.com/company/hyttepilot";
+
 /** Adressen tjenesten ligger på, uten skråstrek til slutt. */
 export function appUrl(): string {
   const explicit = process.env.BETTER_AUTH_URL;

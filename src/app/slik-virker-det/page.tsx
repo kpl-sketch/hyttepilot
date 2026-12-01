@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 import { PublicShell } from "@/components/public-shell";
 import { ButtonLink, PageTitle, Panel } from "@/components/ui";
 import { APP_NAME, WHAT_IT_IS } from "@/lib/brand";
+import { OPEN_TO_SEARCH } from "@/lib/search";
 
-export const metadata: Metadata = { title: `Slik virker ${APP_NAME}` };
+export const metadata: Metadata = { title: `Slik virker ${APP_NAME}`, robots: OPEN_TO_SEARCH };
 
 /*
  * Forklaringen for den som aldri har brukt tjenesten. Den følger veien fra
@@ -79,7 +80,7 @@ const questions: { q: string; a: ReactNode }[] = [
   },
   {
     q: "Hva koster det?",
-    a: "Eieren setter prisen. Den er et bidrag til strøm og faste kostnader per døgn, og noen legger til et beløp for vask. Du ser hele summen før du sender forespørselen, og pengene går rett til eieren med Vipps.",
+    a: "Eieren setter prisen. Den er et bidrag til strøm og faste kostnader per døgn, og noen legger til et beløp for vask. Du ser hele summen før du sender forespørselen, og pengene går rett til eieren med Vipps. Selve tjenesten koster ingenting i piloten.",
   },
   {
     q: "Kan jeg sende invitasjonen videre til noen andre?",

@@ -18,6 +18,15 @@ litt over selvkost. Navnet er et arbeidsnavn og byttes ett sted: `NEXT_PUBLIC_AP
   90, av jobben `/jobber/rydding` (planlagt i `vercel.json`), som også sletter
   IP-adressene i bremsen etter et døgn. Reglene ligger i
   `src/lib/services/join-requests.ts`.
+- **Synlig i søk.** Sidene som forklarer tjenesten (forsiden, slik virker det, be
+  om invitasjon, Hytteløftet, om oss og personvern), kan finnes i søkemotorer.
+  Alt annet er merket «noindex»: innloggingen, invitasjonslenker,
+  målgruppesidene og alt bak innlogging. `/robots.txt` og `/sitemap.xml` lages
+  av koden. Forsiden har også opplysninger i formatet søkemotorer og andre
+  roboter leser (schema.org): hva tjenesten er, hvem som har laget den, og at
+  selve tjenesten ikke koster noe i piloten. Det samme står i tekst: i
+  bunnteksten og under «Hva koster det?» på «Slik virker det». Listen over åpne
+  sider og regelen står i `src/lib/search.ts`.
 - **Hytteløftet.** Alle må gi løftet på velkomstsiden før de slipper inn.
 - **Hytter.** Eieren legger inn hytte, pris, regler og ledige perioder.
 - **Bilder.** Opptil åtte bilder per hytte, valgt når hytta legges inn eller senere.
@@ -284,6 +293,10 @@ src/app/(app)/profil/     Profilsiden, og adressen LinkedIn sender brukeren tilb
 src/lib/linkedin.ts       Om henting fra LinkedIn er slått på
 src/lib/avatar.ts         Adressene til profilbilder
 src/components/avatar.tsx  Bildet eller forbokstaven ved siden av et navn
+src/lib/search.ts         Hvilke sider som kan vises i søk
+src/app/robots.ts         /robots.txt
+src/app/sitemap.ts        /sitemap.xml, bare sidene som kan vises i søk
+src/components/service-facts.tsx  Opplysningene til søkemotorer på forsiden (schema.org)
 src/lib/auth.ts           Innlogging med Better Auth (engangskode på e-post)
 src/lib/session.ts        requireViewer(): hvem er innlogget
 src/lib/emails.ts         Teksten i alle e-poster

@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
+import { APP_NAME, LINKEDIN_URL, MAKERS } from "@/lib/brand";
 import { PAGE_WIDTH } from "@/lib/layout";
 import { getViewer, type Viewer } from "@/lib/session";
 import { AppNav } from "./app-nav";
@@ -63,6 +64,17 @@ export function PublicShell({
               Om oss
             </Link>
           </nav>
+          {/*
+            Én setning om hva dette er, og hvem som står bak. Den er til for
+            folk, og for søkemotorer og andre roboter som leser forsiden uten
+            å gå videre til «Om oss». Navnene står i src/lib/brand.ts.
+          */}
+          <p className="mt-4">
+            {APP_NAME} er en nettjeneste laget av {MAKERS.join(" og ")}.{" "}
+            <a href={LINKEDIN_URL} className="underline">
+              {APP_NAME} på LinkedIn
+            </a>
+          </p>
         </div>
       </footer>
     </>

@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import { PublicShell } from "@/components/public-shell";
 import Link from "next/link";
 import { ButtonLink, Panel } from "@/components/ui";
 import { FrontPhoto, FrontPhotoRow } from "@/components/front-photo";
+import { ServiceFacts } from "@/components/service-facts";
 import { APP_NAME, TAGLINE, WHAT_IT_IS } from "@/lib/brand";
+import { OPEN_TO_SEARCH } from "@/lib/search";
+
+// Tittel og beskrivelse kommer fra src/app/layout.tsx. Forsiden kan finnes i søk.
+export const metadata: Metadata = { robots: OPEN_TO_SEARCH };
 
 /**
  * Eierens tre steg. Eieren er den som gjør at tjenesten sprer seg, så hvert
@@ -133,6 +139,9 @@ export default function LandingPage() {
           Logg inn
         </ButtonLink>
       </Panel>
+
+      {/* Vises ikke. Sier til søkemotorer og andre roboter hva tjenesten er. */}
+      <ServiceFacts />
     </PublicShell>
   );
 }
