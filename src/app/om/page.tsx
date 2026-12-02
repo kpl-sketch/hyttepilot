@@ -3,12 +3,20 @@ import { PublicShell } from "@/components/public-shell";
 import { PageTitle } from "@/components/ui";
 import { APP_NAME, CONTACT_EMAIL, WHAT_IT_IS } from "@/lib/brand";
 import { OPEN_TO_SEARCH } from "@/lib/search";
+import foundersLarge from "@/assets/om/grunderne-1200.webp";
+import foundersSmall from "@/assets/om/grunderne-700.webp";
 
 export const metadata: Metadata = { title: `Om ${APP_NAME}`, robots: OPEN_TO_SEARCH };
 
 /*
  * Hvem som står bak tjenesten. Faktaene om Martin bygger på intervjuer i
  * Dagsavisen (2021), DN og E24 om Maritim Utleie. Martin bør lese teksten.
+ *
+ * Bildet av Martin og Karl Philip er laget med KI ut fra portretter av dem
+ * og et bilde av et ekte kjøkken. Begge har sagt ja til det (2026-12-02).
+ * Bildeteksten sier at det er en illustrasjon: fjern den aldri så lenge
+ * bildet er laget med KI. Filene importeres fra src/assets/om/ av samme
+ * grunn som forsidebildene (se src/components/front-photo.tsx).
  */
 export default function AboutPage() {
   return (
@@ -17,6 +25,24 @@ export default function AboutPage() {
         title={`Om ${APP_NAME}`}
         lead={`${APP_NAME} er laget av Martin Koren og Karl Philip Lund. Vi vil gjøre det enkelt å låne bort hytta til folk du kjenner.`}
       />
+
+      <figure className="mb-10 max-w-[65ch] -rotate-1 rounded-sm bg-white p-3 pb-4 shadow-print sm:p-4 sm:pb-5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={foundersLarge.src}
+          srcSet={`${foundersSmall.src} ${foundersSmall.width}w, ${foundersLarge.src} ${foundersLarge.width}w`}
+          sizes="(min-width: 768px) 65ch, 100vw"
+          width={foundersLarge.width}
+          height={foundersLarge.height}
+          alt="Martin Koren og Karl Philip Lund sitter ved et kjøkkenbord og prater over en kopp kaffe"
+          decoding="async"
+          className="block aspect-[3/2] w-full rounded-[2px] bg-paper object-cover"
+        />
+        <figcaption className="pt-3 text-center sm:pt-4">
+          <span className="font-display text-lg text-muted">Martin og Karl Philip ved kjøkkenbordet</span>
+          <span className="mt-1 block text-xs text-muted">Illustrasjon laget med KI</span>
+        </figcaption>
+      </figure>
 
       <div className="max-w-[65ch] space-y-8">
         <section>
