@@ -34,9 +34,9 @@ export default function AboutPage() {
           sizes="(min-width: 768px) 65ch, 100vw"
           width={foundersLarge.width}
           height={foundersLarge.height}
-          alt="Martin Koren og Karl Philip Lund sitter ved et kjøkkenbord om kvelden og prater"
+          alt="Martin Koren og Karl Philip Lund sitter ved et kjøkkenbord om kvelden og drikker kaffe"
           decoding="async"
-          className="block aspect-[4/3] w-full rounded-[2px] bg-paper object-cover"
+          className="block aspect-[3/2] w-full rounded-[2px] bg-paper object-cover"
         />
         <figcaption className="pt-3 text-center font-display text-lg text-muted sm:pt-4">
           Martin og Karl Philip ved kjøkkenbordet
