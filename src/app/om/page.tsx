@@ -42,6 +42,15 @@ export default function AboutPage() {
 
       <div className="max-w-[65ch] space-y-8">
         <section>
+          <h2 className="text-xl font-bold">Det startet ved kjøkkenbordet</h2>
+          <p className="mt-2">
+            {APP_NAME} begynte rundt dette kjøkkenbordet 14. november 2026. Vi satt og snakket
+            om hvor mange hytter som står tomme, og om hvor sjelden vi besøker hyttene til folk
+            vi kjenner. Samme dag var den første versjonen av {APP_NAME} ute.
+          </p>
+        </section>
+
+        <section>
           <h2 className="text-xl font-bold">Hvorfor vi lager {APP_NAME}</h2>
           <p className="mt-2">
             Mange hytter står tomme store deler av året. Samtidig har de fleste av oss venner
