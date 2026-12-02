@@ -12,8 +12,8 @@ export const metadata: Metadata = { title: `Om ${APP_NAME}`, robots: OPEN_TO_SEA
  * Hvem som står bak tjenesten. Faktaene om Martin bygger på intervjuer i
  * Dagsavisen (2021), DN og E24 om Maritim Utleie. Martin bør lese teksten.
  *
- * Bildet av Martin og Karl Philip er laget med KI ut fra portretter av dem
- * og et bilde av et ekte kjøkken. Begge har sagt ja til det (2026-12-02),
+ * Bildet er et ekte bilde av Karl Philip ved kjøkkenbordet, der Martin er
+ * lagt til med KI ut fra et portrett. Begge har sagt ja til det (2026-12-02),
  * og prosjekteier valgte samme dag å ikke merke bildet som KI. Filene
  * importeres fra src/assets/om/ av samme grunn som forsidebildene
  * (se src/components/front-photo.tsx).
