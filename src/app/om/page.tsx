@@ -3,12 +3,20 @@ import { PublicShell } from "@/components/public-shell";
 import { PageTitle } from "@/components/ui";
 import { APP_NAME, CONTACT_EMAIL, WHAT_IT_IS } from "@/lib/brand";
 import { OPEN_TO_SEARCH } from "@/lib/search";
+import foundersLarge from "@/assets/om/grunderne-1200.webp";
+import foundersSmall from "@/assets/om/grunderne-700.webp";
 
 export const metadata: Metadata = { title: `Om ${APP_NAME}`, robots: OPEN_TO_SEARCH };
 
 /*
  * Hvem som står bak tjenesten. Faktaene om Martin bygger på intervjuer i
  * Dagsavisen (2021), DN og E24 om Maritim Utleie. Martin bør lese teksten.
+ *
+ * Bildet er et ekte bilde av Karl Philip ved kjøkkenbordet, der Martin er
+ * lagt til med KI ut fra et portrett. Begge har sagt ja til det (2026-12-02),
+ * og prosjekteier valgte samme dag å ikke merke bildet som KI. Filene
+ * importeres fra src/assets/om/ av samme grunn som forsidebildene
+ * (se src/components/front-photo.tsx).
  */
 export default function AboutPage() {
   return (
@@ -18,7 +26,30 @@ export default function AboutPage() {
         lead={`${APP_NAME} er laget av Martin Koren og Karl Philip Lund. Vi vil gjøre det enkelt å låne bort hytta til folk du kjenner.`}
       />
 
+      <figure className="mb-10 max-w-[65ch] -rotate-1 rounded-sm bg-white p-3 shadow-print sm:p-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={foundersLarge.src}
+          srcSet={`${foundersSmall.src} ${foundersSmall.width}w, ${foundersLarge.src} ${foundersLarge.width}w`}
+          sizes="(min-width: 768px) 65ch, 100vw"
+          width={foundersLarge.width}
+          height={foundersLarge.height}
+          alt="Martin Koren og Karl Philip Lund sitter ved et kjøkkenbord om kvelden og drikker kaffe"
+          decoding="async"
+          className="block aspect-[3/2] w-full rounded-[2px] bg-paper object-cover"
+        />
+      </figure>
+
       <div className="max-w-[65ch] space-y-8">
+        <section>
+          <h2 className="text-xl font-bold">Det startet ved kjøkkenbordet</h2>
+          <p className="mt-2">
+            {APP_NAME} begynte rundt dette kjøkkenbordet, hjemme hos Karl Philip på Slependen,
+            14. november 2026. Vi satt og snakket om hvor mange hytter som står tomme, og om hvor
+            sjelden vi besøker hyttene til folk vi kjenner. Samme dag var den første versjonen av {APP_NAME} ute.
+          </p>
+        </section>
+
         <section>
           <h2 className="text-xl font-bold">Hvorfor vi lager {APP_NAME}</h2>
           <p className="mt-2">
