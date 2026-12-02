@@ -26,7 +26,7 @@ export default function AboutPage() {
         lead={`${APP_NAME} er laget av Martin Koren og Karl Philip Lund. Vi vil gjøre det enkelt å låne bort hytta til folk du kjenner.`}
       />
 
-      <figure className="mb-10 max-w-[65ch] -rotate-1 rounded-sm bg-white p-3 pb-4 shadow-print sm:p-4 sm:pb-5">
+      <figure className="mb-10 max-w-[65ch] -rotate-1 rounded-sm bg-white p-3 shadow-print sm:p-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={foundersLarge.src}
@@ -38,9 +38,6 @@ export default function AboutPage() {
           decoding="async"
           className="block aspect-[3/2] w-full rounded-[2px] bg-paper object-cover"
         />
-        <figcaption className="pt-3 text-center font-display text-lg text-muted sm:pt-4">
-          Martin og Karl Philip ved kjøkkenbordet
-        </figcaption>
       </figure>
 
       <div className="max-w-[65ch] space-y-8">
