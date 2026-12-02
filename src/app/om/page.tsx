@@ -13,10 +13,10 @@ export const metadata: Metadata = { title: `Om ${APP_NAME}`, robots: OPEN_TO_SEA
  * Dagsavisen (2021), DN og E24 om Maritim Utleie. Martin bør lese teksten.
  *
  * Bildet av Martin og Karl Philip er laget med KI ut fra portretter av dem
- * og et bilde av et ekte kjøkken. Begge har sagt ja til det (2026-12-02).
- * Bildeteksten sier at det er en illustrasjon: fjern den aldri så lenge
- * bildet er laget med KI. Filene importeres fra src/assets/om/ av samme
- * grunn som forsidebildene (se src/components/front-photo.tsx).
+ * og et bilde av et ekte kjøkken. Begge har sagt ja til det (2026-12-02),
+ * og prosjekteier valgte samme dag å ikke merke bildet som KI. Filene
+ * importeres fra src/assets/om/ av samme grunn som forsidebildene
+ * (se src/components/front-photo.tsx).
  */
 export default function AboutPage() {
   return (
@@ -38,9 +38,8 @@ export default function AboutPage() {
           decoding="async"
           className="block aspect-[4/3] w-full rounded-[2px] bg-paper object-cover"
         />
-        <figcaption className="pt-3 text-center sm:pt-4">
-          <span className="font-display text-lg text-muted">Martin og Karl Philip ved kjøkkenbordet</span>
-          <span className="mt-1 block text-xs text-muted">Illustrasjon laget med KI</span>
+        <figcaption className="pt-3 text-center font-display text-lg text-muted sm:pt-4">
+          Martin og Karl Philip ved kjøkkenbordet
         </figcaption>
       </figure>
 
